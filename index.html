@@ -912,14 +912,17 @@ function findPath(from, to) {
 // ---------- audio: every sound is built from layers in code, once, and then played back like a recording ----------
 let audio = null;
 const RATE = 44100;
-function initAudio() {
+function initAudio() { // sound is a bonus: whatever goes wrong here, the game must still start
+  try { openAudio(); } catch (e) { console.warn('No sound:', e); }
+}
+function openAudio() {
   if (!audio) {
     const ctx = new AudioContext({ latencyHint: 'interactive' }), master = ctx.createGain(), comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16;
     master.gain.value = 0.75 * save.settings.volume;
     master.connect(comp).connect(ctx.destination);
     const echo = ctx.createConvolver(), wet = ctx.createGain(); // the space around you
-    echo.buffer = toBuffer(ctx, makeSpace(0), makeSpace(1));
+    echo.buffer = toBuffer(ctx, ctx.sampleRate, makeSpace(ctx.sampleRate), makeSpace(ctx.sampleRate)) /* an echo has to match the device's own rate */;
     wet.gain.value = 0.55;
     echo.connect(wet).connect(master);
     audio = { ctx, master, echo, buffers: {}, playing: 0 };
@@ -927,16 +930,16 @@ function initAudio() {
   audio.ctx.resume();
 }
 function setVolume() { if (audio) audio.master.gain.value = 0.75 * save.settings.volume; }
-function toBuffer(ctx, ...channels) {
-  const buffer = ctx.createBuffer(channels.length, channels[0].length, RATE);
+function toBuffer(ctx, rate, ...channels) {
+  const buffer = ctx.createBuffer(channels.length, channels[0].length, rate);
   channels.forEach((data, i) => buffer.getChannelData(i).set(data));
   return buffer;
 }
-function makeSpace() { // early slaps off nearby walls, then a soft tail
-  const n = Math.floor(RATE * 1.1), out = new Float32Array(n);
+function makeSpace(rate) { // early slaps off nearby walls, then a soft tail
+  const n = Math.floor(rate * 1.1), out = new Float32Array(n);
   let low = 0;
-  for (let i = 0; i < n; i++) { const t = i / RATE; low += (Math.random() * 2 - 1 - low) * (0.5 * Math.exp(-t * 3) + 0.05); out[i] = low * Math.exp(-t * 5.2) * 0.35; }
-  for (let k = 0; k < 9; k++) { const at = Math.floor(rand(0.012, 0.13) * RATE), v = rand(0.2, 0.5) * (Math.random() < 0.5 ? -1 : 1); for (let i = 0; i < 90; i++) out[at + i] += v * Math.exp(-i / 22) * (Math.random() * 0.8 + 0.2); }
+  for (let i = 0; i < n; i++) { const t = i / rate; low += (Math.random() * 2 - 1 - low) * (0.5 * Math.exp(-t * 3) + 0.05); out[i] = low * Math.exp(-t * 5.2) * 0.35; }
+  for (let k = 0; k < 9; k++) { const at = Math.floor(rand(0.012, 0.13) * rate), v = rand(0.2, 0.5) * (Math.random() < 0.5 ? -1 : 1); for (let i = 0; i < 90; i++) out[at + i] += v * Math.exp(-i / 22) * (Math.random() * 0.8 + 0.2); }
   return out;
 }
 
@@ -1027,7 +1030,7 @@ function recordAll() {
 }
 function play(name, vol = 1, { pan = 0, muffle = 0, echo = 0.12, pitch = 0.04 } = {}) {
   if (!audio || vol < 0.008 || audio.playing > 40) return;
-  const { ctx } = audio, set = (audio.buffers[name] ||= record(name).map(data => toBuffer(ctx, data)));
+  const { ctx } = audio, set = (audio.buffers[name] ||= record(name).map(data => toBuffer(ctx, RATE, data)));
   const src = ctx.createBufferSource(), gain = ctx.createGain();
   src.buffer = pick(set);
   src.playbackRate.value = 1 + rand(-pitch, pitch);
