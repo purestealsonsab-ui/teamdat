@@ -115,6 +115,9 @@
   .switch span::after { content: "Off"; color: var(--red); margin-left: 8px; }
   .switch input:checked + span::after { content: "On"; color: var(--blue); }
   .switch input:focus-visible + span { outline: 2px solid var(--ink); }
+  #online { margin: 0 0 4px; padding-left: 18px; position: relative; font-size: 13px; line-height: 1.35; color: var(--muted); }
+  #online b { display: block; font-size: 15px; color: var(--ink); } #online::before { content: ''; position: absolute; left: 2px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #online.live::before { background: #5ce07a; box-shadow: 0 0 8px #5ce07a; }
   #sub { margin-top: 6px; font-size: 13px; color: var(--muted); }
   section { flex: 1; min-width: 0; }
 
@@ -301,6 +304,7 @@
   </header>
   <main>
     <nav>
+      <p id="online"><b id="census">Counting players...</b><span id="census-mode"></span></p>
       <button id="play" disabled>Loading</button>
       <button id="drip">TeamDat - DRIP</button>
       <button id="solo">Practice with bots</button>
@@ -5611,6 +5615,76 @@ function kaijuHelp(z) { // it does not fight alone for long
   if (left < 0.3 && z.help === 1) { z.help = 2; wake('death'); }
 }
 
+// ---------- who is online ----------
+// There is no game server, so the first player holds a well-known name and counts everybody else. If they leave, the next one takes over.
+const census = {
+  peer: null, conn: null, guests: null, busy: false, wait: 0, count: 0, top: '',
+  mode: () => (started ? rules : 'menu'),
+  reset(wait = 0) {
+    const { peer } = census;
+    Object.assign(census, { peer: null, conn: null, guests: null, wait, silence: 0 });
+    peer?.destroy();
+  },
+  async join() {
+    census.busy = true;
+    const id = PEER_PREFIX + 'CENSUS', own = await net.open(id);
+    if (own.destroy) census.lead(own);
+    else if (own === 'taken') {
+      const peer = await net.open();
+      if (peer.destroy) census.follow(peer, id); else census.wait = 6;
+    } else census.wait = 6;
+    census.busy = false;
+  },
+  lead(peer) {
+    Object.assign(census, { peer, guests: new Map() });
+    peer.onTrouble = e => { if (peer === census.peer && e?.type === 'unavailable-id') census.reset(1); }; // somebody else counts now
+    peer.on('disconnected', () => setTimeout(() => { if (peer === census.peer && !peer.destroyed) peer.reconnect(); }, 2000));
+    peer.on('connection', g => {
+      if (census.guests.size >= 200) return g.close();
+      const gone = () => { if (census.guests?.delete(g)) census.tally(); };
+      census.guests.set(g, { mode: 'menu', silence: 0 });
+      g.on('open', () => census.tally());
+      g.on('data', m => { const row = census.guests?.get(g); if (!row || m?.t !== 'here') return; row.silence = 0; const mode = Object.hasOwn(RULES, m.mode) ? m.mode : 'menu'; if (mode !== row.mode) { row.mode = mode; census.tally(); } });
+      g.on('close', gone); g.on('error', gone);
+    });
+    census.tally();
+  },
+  follow(peer, id) {
+    const conn = peer.connect(id, { reliable: true, serialization: 'json' }), lost = () => { if (peer === census.peer) census.reset(Math.floor(rand(0, 3))); };
+    Object.assign(census, { peer, conn, silence: 0 });
+    peer.onTrouble = e => { if (e?.type === 'peer-unavailable') lost(); };
+    conn.on('open', () => send(conn, { t: 'here', mode: census.mode() }));
+    conn.on('data', m => { if (peer !== census.peer || m?.t !== 'census') return; census.silence = 0; census.show(num(m.n, 1, 9999), m.top); });
+    conn.on('close', lost); conn.on('error', lost);
+  },
+  tally() {
+    const votes = {};
+    for (const mode of [census.mode(), ...[...census.guests.values()].map(g => g.mode)]) if (mode !== 'menu') votes[mode] = (votes[mode] || 0) + 1;
+    const n = census.guests.size + 1, top = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0] || '';
+    for (const g of census.guests.keys()) send(g, { t: 'census', n, top });
+    census.show(n, top);
+  },
+  show(n, top) {
+    census.count = n; census.top = Object.hasOwn(RULES, top) ? top : '';
+    $('census').textContent = `${n} player${n === 1 ? '' : 's'} online`;
+    $('census-mode').textContent = census.top ? `Mostly in ${RULES[census.top].name}` : 'Nobody in a match yet';
+    $('online').className = 'live';
+  },
+  beat() { // every 5 seconds
+    if (census.busy) return;
+    if (!census.peer) { if (--census.wait < 0) census.join(); return; }
+    if (census.guests) {
+      for (const [g, row] of census.guests) if (++row.silence > 18) { census.guests.delete(g); g.close(); } // hidden tabs may only speak once a minute
+      return census.tally();
+    }
+    if (++census.silence > 18 || (!census.conn.open && census.silence > 3)) return census.reset();
+    send(census.conn, { t: 'here', mode: census.mode() });
+  },
+};
+setTimeout(census.beat, 1500);
+setInterval(census.beat, 5000);
+addEventListener('pagehide', () => census.reset());
+
 // ----- the wheel -----
 function spinWheel() {
   intro = WHEEL_TIME;
@@ -5817,7 +5891,7 @@ $('sub').textContent = INTRO + (touchMode ? ' Best with your phone sideways.' : 
 
 // Small hook for automated testing: advance the simulation without pointer lock.
 window.__tdm = {
-  horde, globs, zones, get cine() { return cine; }, tickCine, get beam() { return beam; }, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
+  census, horde, globs, zones, get cine() { return cine; }, tickCine, get beam() { return beam; }, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
   SKINS, LOOKS, RULES, createSoldier, placeBones, poseJoints, STAND, nextSkin, hasSkin, trainSkin, castRoles, spinWheel, strikes, startStrike, requestStrike, quality, ALL_GUNS, effects,
   get rules() { return rules; }, set rules(v) { rules = v; }, get played() { return played; }, set played(v) { played = v; }, get intro() { return intro; }, get slots() { return slots; }, get over() { return over; }, get strikeWait() { return strikeWait; }, set strikeWait(v) { strikeWait = v; },
   net, actors, player, bots, score, weapon, keys, mouse, blocked, cellAt, WEAPONS, trySlide, switchTo, startReload,
