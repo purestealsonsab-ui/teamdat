@@ -1490,6 +1490,7 @@ const SKINS = {
   circuit: { name: 'Circuit', suit: 0x121722, gear: 0x232c3d, dark: 0x0a0d14, hat: 'dome', eyes: 0x4ff3ff, pattern: ['lines', '#121722', '#35e6ff'] },
   titan: { name: 'Titan', suit: 0x4a4f57, gear: 0x808893, dark: 0x25282d, hat: 'dome', heavy: true, eyes: 0xffb03a, shine: 0x666c75 },
   ronin: { name: 'Ronin', suit: 0x2a1518, gear: 0x6d1f22, dark: 0x120d0e, hat: 'kabuto', heavy: true, eyes: 0xff5a3c, shine: 0x55403c, pattern: ['weave', '#2a1518', '#571c20'] },
+  videotaper: { name: 'Videotaper', suit: 0x1d2124, gear: 0x30383c, dark: 0x0d0f11, hat: 'none', eyes: 0x18ffd2, shine: 0x4a5458, rank: 100 },
   gilded: { name: 'Gilded', suit: 0x2b2417, gear: 0xe0aa2e, dark: 0x8a641a, hat: 'crown', heavy: true, eyes: 0xfff0b0, shine: 0xc09a50 },
 };
 // Bodies that only the special modes use.
@@ -1768,6 +1769,80 @@ const SHAPES = {
     for (let i = 0; i < 11; i++) { const p = i / 10, z = -.06 - p * .98, y = .92 + Math.sin(p * 2.2) * .17 - p * p * .5, w = .19 * (1 - p * .85); block(steel, .014, w, .125, 0, y, z, { r: .004, turn: [.42 - p * 1.0, 0, 0] }); block(soul, .008, .018, .12, 0, y - w / 2, z, { r: .003, turn: [.42 - p * 1.0, 0, 0] }); } // the scythe
   },
 };
+// Videotaper, for rank 100: long leather coat, a camera for a head, a field pack and two machine arms with huge gauntlets.
+SHAPES.videotaper = k => {
+  const { loft, block, both, tint, on, sheet, team } = k, coat = tint(0x1d2124), fold = tint(0x2b3135), black = tint(0x0d0f11), metal = tint(0x30383c), steel = tint(0x59656a), dark = tint(0x14181a);
+  const teal = tint(0x18ffd2, 2.4), dim = tint(0x0f9c8c, 1.3), blue = tint(0x1c9fd6, 1.5), gold = tint(0xb8923c), wire = tint(0x0c5f5a), badge = tint(team.trim, 1.3), red = tint(0xff3020, 2);
+  const drum = (color, r, front, back, x, y, face = color, n = 14) => { // a lens: a round tube that points forward
+    const ring = (z, q) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(i / n * 6.2832) * q, y + Math.sin(i / n * 6.2832) * q, z]);
+    sheet(color, [ring(back, r), ring(front, r)]); sheet(color, [ring(front, r), ring(front, r * .74)]); sheet(face, [ring(front + .006, r * .76), ring(front + .002, .0005)]);
+  };
+  const cloth = (rows, color, n = 20) => sheet(color, rows.map(([y, rx, rz, gap, w = 0, other]) => Array.from({ length: n + 1 }, (_, i) => { // hangs around the body, open at the front
+    const a = gap + (Math.PI * 2 - gap * 2) * i / n, s = Math.sin(a);
+    return [s * rx, y, -Math.cos(a) * rz + .012, other ?? (s < 0 ? L_THIGH : R_THIGH), w * Math.min(1, Math.abs(s) * 1.6)];
+  })));
+  on(TORSO); loft(black, [[-.34, .11, .085, 0, HIPS, 1], [-.2, .155, .108, 0, HIPS, .85], [0, .15, .1, 0, HIPS, .1], [.18, .18, .112], [.27, .12, .09], [.36, .058, .058]], { sides: 14, square: 2.5 });
+  for (let i = 0; i < 5; i++) block(fold, .016, .016, .01, 0, .16 - i * .07, -.118, { r: .005 });
+  cloth([[.33, .1, .1, .75, 0, TORSO], [.29, .2, .135, .5, 0, TORSO], [.2, .235, .16, .42, 0, TORSO], [.05, .215, .155, .36, 0, TORSO], [-.1, .2, .148, .34, .3, HIPS], [-.2, .198, .148, .34, .85, HIPS]], coat);
+  both(s => {
+    block(fold, .075, .27, .016, s * .095, .15, -.158, { r: .006, taper: .5, turn: [-.1, s * -.25, s * .2] }); block(coat, .1, .1, .018, s * .125, .27, -.128, { r: .007, turn: [-.35, s * -.3, s * .55] }); // lapels
+    block(coat, .04, .13, .15, s * .085, .365, .02, { r: .014, turn: [0, 0, s * -.3] }); // stand-up collar
+    loft(coat, [[.2, .05, .07], [.27, .085, .1], [.32, .05, .06]], { sides: 9, x: s * .2 }); block(badge, .09, .018, .05, s * .2, .318, 0, { r: .006 });
+    // The machine arms rise from the pack behind each shoulder.
+    loft(dark, [[-.3, .03, .03, .2], [-.28, .05, .05, .2], [-.1, .055, .055, .2], [-.08, .04, .04, .2], [0, .04, .04, .2], [.02, .068, .068, .2], [.2, .068, .068, .2], [.22, .05, .05, .2], [.29, .05, .05, .2], [.3, .066, .066, .2], [.38, .066, .066, .2], [.39, .045, .045, .2]], { sides: 12, x: s * .3 });
+    for (const y of [-.24, -.19, -.14]) loft(steel, [[y, .056, .056, .2], [y + .012, .062, .062, .2], [y + .024, .056, .056, .2]], { sides: 12, x: s * .3 });
+    loft(steel, [[.31, .068, .068, .2], [.325, .072, .072, .2], [.34, .068, .068, .2]], { sides: 12, x: s * .3 });
+    block(metal, .12, .07, .09, s * .225, .1, .2, { r: .018 }); block(steel, .035, .3, .035, s * .365, -.05, .22, { r: .01 }); block(teal, .012, .1, .012, s * .3, .1, .27, { r: .003 }); block(teal, .05, .012, .012, s * .3, .035, .268, { r: .003 });
+    for (const dx of [-.03, .03]) block(metal, .026, .16, .034, s * .3 + dx, -.36, .2, { r: .008, taper: 1.4, turn: [.1, 0, dx * 5] }); // claw
+    block(wire, .014, .2, .014, s * .19, .3, .16, { r: .005, turn: [.3, 0, s * .5] });
+  });
+  // the pack: one big case, two pockets and a wide roll underneath
+  block(metal, .33, .42, .15, 0, .1, .235, { r: .03 }); block(dark, .3, .05, .13, 0, .325, .235, { r: .018 });
+  for (const [y, h] of [[.18, .16], [-.01, .15]]) {
+    block(dark, .27, h, .06, 0, y, .325, { r: .018 }); block(metal, .28, h * .45, .02, 0, y + h * .26, .36, { r: .008 });
+    both(s => { block(black, .022, h * .8, .014, s * .08, y, .372, { r: .004 }); block(steel, .03, .018, .01, s * .08, y - h * .1, .381, { r: .003 }); }); block(teal, .24, .007, .008, 0, y - h / 2 - .008, .343, { r: .002 }); block(teal, .03, .012, .008, .1, y + h * .3, .373, { r: .002 });
+  }
+  block(steel, .05, .03, .008, 0, .235, .373, { r: .004 }); block(dark, .43, .11, .15, 0, -.16, .245, { r: .045 }); both(s => { block(metal, .03, .12, .16, s * .13, -.16, .245, { r: .01 }); block(teal, .008, .06, .06, s * .218, -.16, .245, { r: .002 }); }); block(badge, .06, .02, .01, 0, .29, .312, { r: .004 });
+
+  on(HIPS); loft(black, [[-.36, .145, .115, .0], [-.24, .17, .125], [-.16, .165, .12]], { sides: 14, square: 2.5 });
+  loft(dark, [[-.215, .176, .13], [-.205, .182, .136], [-.17, .18, .134], [-.16, .172, .126]], { sides: 14, square: 2.6 });
+  block(gold, .062, .044, .016, 0, -.188, -.15, { r: .007 }); block(black, .036, .022, .012, 0, -.188, -.157, { r: .004 }); both(s => { block(teal, .06, .014, .012, s * .095, -.188, -.147, { r: .004 }); block(metal, .045, .05, .03, s * .15, -.2, -.12, { r: .01 }); });
+  cloth([[-.17, .2, .15, .34], [-.32, .235, .185, .4, .3], [-.5, .28, .235, .46, .5], [-.7, .33, .285, .5, .55], [-.9, .37, .325, .54, .55], [-.915, .366, .32, .54, .55]], coat, 24);
+  cloth([[-.17, .19, .14, .36], [-.32, .225, .175, .42, .3], [-.5, .27, .225, .48, .5], [-.7, .32, .275, .52, .55], [-.9, .36, .315, .56, .55]], black, 24); // lining
+  cloth([[-.17, .204, .154, .34], [-.195, .207, .157, .34], [-.2, .204, .154, .34]], fold);
+  for (let i = 0; i < 4; i++) block(fold, .017, .017, .012, .115 + i * .012, -.27 - i * .09, -.17 - i * .024, { r: .005 });
+
+  limbs(k, { skin: black, sleeve: coat, trouser: black, boot: black, arm: 1.25, fore: 1.1, leg: 1.02, cuff: .2 });
+  for (const b of [L_SHIN, R_SHIN]) { on(b); loft(coat, [[-.22, .048, .054], [0, .058, .066], [.1, .068, .076], [.112, .07, .078], [.12, .06, .066]], { sides: 12 }); for (const y of [-.14, .06]) loft(metal, [[y, .056, .064], [y + .004, .064, .072], [y + .02, .064, .072], [y + .024, .056, .064]], { sides: 12 }); }
+  for (const b of [L_THIGH, R_THIGH]) { on(b); block(fold, .012, .3, .012, b === L_THIGH ? -.075 : .075, 0, -.05, { r: .004 }); }
+  for (const [b, s, h] of [[L_FORE, -1, .195], [R_FORE, 1, .17]]) { // gauntlets as wide as the chest
+    on(b); const y0 = -h + .045, X = s * .035;
+    loft(metal, [[y0 + .1, .1, .1], [y0 + .11, .125, .125], [y0 + .25, .125, .125], [y0 + .26, .105, .105], [y0 + .31, .1, .1], [y0 + .32, .075, .075]], { sides: 14, x: X });
+    for (let i = 0; i < 5; i++) loft(i % 2 ? wire : dark, [[y0 + i * .02, .1, .1], [y0 + i * .02 + .004, .118, .118], [y0 + i * .02 + .016, .118, .118], [y0 + i * .02 + .02, .1, .1]], { sides: 14, x: X }); // coils round the open end
+    loft(black, [[y0 - .004, .09, .09], [y0 + .002, .1, .1]], { sides: 14, x: X });
+    block(dark, .05, .2, .13, X + s * .13, y0 + .19, 0, { r: .016 }); block(blue, .012, .075, .07, X + s * .158, y0 + .14, .0, { r: .004 }); block(steel, .02, .1, .03, X + s * .155, y0 + .24, .03, { r: .006 }); block(red, .01, .014, .014, X + s * .157, y0 + .215, -.04, { r: .003 });
+    for (const z of [-1, 1]) { block(steel, .034, .24, .034, X + s * .05, y0 + .15, z * .13, { r: .01 }); block(metal, .06, .06, .04, X + s * .05, y0 + .25, z * .135, { r: .014 }); block(teal, .012, .09, .012, X - s * .03, y0 + .17, z * .128, { r: .003 }); }
+    for (const z of [-.04, 0, .04]) block(metal, .02, .11, .02, X + s * .1, y0 + .32, z, { r: .006, taper: .5, turn: [0, 0, s * .15] }); block(teal, .06, .01, .012, X, y0 + .285, .105, { r: .003 }); block(dim, .05, .05, .01, X, y0 + .2, -.128, { r: .01 });
+  }
+
+  on(HEAD); loft(black, [[-.13, .06, .06, .005, TORSO, .6], [-.04, .055, .058], [.02, .056, .06]], { sides: 10 });
+  block(metal, .2, .21, .19, 0, .15, .015, { r: .022 }); block(dark, .17, .11, .15, 0, .02, -.005, { r: .025, taper: 1.15 }); // the camera body
+  block(dark, .15, .1, .03, -.005, .205, -.09, { r: .01 }); block(steel, .125, .082, .012, -.005, .205, -.104, { r: .006 }); block(teal, .1, .06, .012, -.005, .205, -.11, { r: .006 }); // the glowing screen
+  drum(steel, .046, -.135, -.05, .052, .105, dim); drum(dark, .027, -.142, -.12, .052, .105, teal); drum(teal, .008, -.146, -.13, .052, .105, tint(0xffffff, 1.5), 8); // small lens
+  drum(metal, .07, -.14, -.05, -.03, .015, dark); drum(dark, .058, -.185, -.13, -.03, .015, black); drum(steel, .04, -.195, -.17, -.03, .015, teal); // big lens
+  block(metal, .03, .05, .05, -.1, .1, -.09, { r: .01 }); block(steel, .02, .02, .06, -.085, .15, -.1, { r: .006 }); block(red, .01, .01, .008, .085, .165, -.084, { r: .003 });
+  both(s => {
+    block(dark, .034, .33, .034, s * .185, .335, .045, { r: .012, turn: [0, 0, s * -1.05] }); block(black, .042, .09, .042, s * .3, .4, .045, { r: .014, turn: [0, 0, s * -1.05] }); block(steel, .05, .05, .05, s * .09, .28, .045, { r: .015 }); // antennas
+    block(dark, .085, .1, .014, s * .06, .29, -.07, { r: .004, taper: .15, turn: [-.2, 0, s * .35] }); // raised lens hoods
+    block(dark, .03, .1, .1, s * .112, .13, .02, { r: .012 }); block(teal, .008, .04, .012, s * .128, .15, -.01, { r: .002 }); block(wire, .014, .17, .014, s * .075, .0, .1, { r: .005, turn: [.35, 0, s * .15] });
+  });
+  block(metal, .13, .12, .05, 0, .15, .125, { r: .014 }); block(dim, .07, .012, .01, 0, .18, .152, { r: .003 }); for (const y of [.11, .135]) block(black, .09, .01, .01, 0, y, .152, { r: .003 });
+
+  on(RIFLE); // seen when a bot or another player carries it
+  block(dark, .05, .27, .08, 0, -.12, 0, { r: .01 }); block(black, .046, .24, .058, 0, .115, .004, { r: .014 }); block(steel, .02, .42, .012, 0, .03, .047, { r: .003 });
+  loft(black, [[.2, .013, .013], [.36, .012, .012]], { sides: 8 }); loft(steel, [[.345, .014, .014], [.35, .019, .019], [.41, .019, .019], [.415, .014, .014]], { sides: 8 });
+  block(dark, .032, .13, .04, 0, -.31, .012, { r: .01 }); block(black, .04, .08, .115, 0, -.375, -.012, { r: .014 }); block(black, .032, .058, .16, 0, -.075, -.105, { r: .008, turn: [-.16, 0, 0] }); block(black, .034, .042, .095, 0, -.21, -.072, { r: .01, turn: [.3, 0, 0] }); block(teal, .054, .04, .02, 0, -.15, .004, { r: .004 });
+};
 const isSkin = id => typeof id === 'string' && Object.hasOwn(SKINS, id);
 const TEAM_PAINT = [{ armor: 0x2a7bea, trim: 0x174a86, visor: 0x9fdcff }, { armor: 0xe23a30, trim: 0x8f2119, visor: 0xffd0a0 }];
 
@@ -1902,8 +1977,13 @@ function sculpt(team, skinId) {
     }
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) face(...[0, 1, 2].map(axis => corner[[sx, sy, sz, axis]]));
   };
+  // Two-sided surface through rows of points: [x, y, z, other bone, its share].
+  const sheet = (color, rows) => { for (const flip of [false, true]) {
+    const ids = rows.map(row => row.map(([x, y, z, other, w]) => vertex(x, y, z, color, other, w)));
+    for (let r = 0; r + 1 < ids.length; r++) for (let i = 0; i + 1 < ids[r].length; i++) { const a = ids[r][i], b = ids[r + 1][i], c = ids[r][i + 1], d = ids[r + 1][i + 1]; index.push(...(flip ? [a, c, b, c, d, b] : [a, b, c, c, b, d])); }
+  } };
   const both = fn => { fn(-1); fn(1); };
-  if (SHAPES[skinId]) SHAPES[skinId]({ loft, block, both, tint, on: b => { bone = b; } }); else {
+  if (SHAPES[skinId]) SHAPES[skinId]({ loft, block, both, tint, sheet, team: T, on: b => { bone = b; } }); else {
   bone = TORSO;
   loft(CLOTH, [[-.34, .11, .085, 0, HIPS, 1], [-.29, .16, .115, .005, HIPS, 1], [-.2, .165, .118, .005, HIPS, .85], [-.1, .148, .1, 0, HIPS, .35], [0, .156, .106, 0, HIPS, .08],
     [.1, .182, .12], [.19, .196, .122], [.25, .18, .106], [.29, .115, .085], [.33, .066, .064]], { sides: 14, square: 2.5 });
@@ -2230,7 +2310,7 @@ function updateCorpses(dt) {
 // ---------- bots ----------
 let routedAt = -1;
 class Bot {
-  constructor(name, team, skin = pick(Object.keys(SKINS))) {
+  constructor(name, team, skin = pick(Object.keys(SKINS).filter(id => !SKINS[id].rank))) {
     Object.assign(this, { name, team, pos: V(), vel: V(), kills: 0, deaths: 0, remote: null, life: 0, budget: 0, skin, role: '', away: false, pitch: 0, swing: 0, trail: [] });
     this.body = createSoldier(team, skin);
     this.mesh = this.body.group;
@@ -3089,8 +3169,8 @@ const save = {
 };
 const rank = () => 1 + Math.floor(save.xp / RANK_XP);
 const passTier = () => Math.min(PASS.length, Math.floor(save.xp / TIER_XP));
-const hasSkin = id => id === 'standard' || save.skins.includes(id);
-const nextSkin = () => (isSkin(save.skinNext) && !hasSkin(save.skinNext) ? save.skinNext : Object.keys(SKINS).find(id => !hasSkin(id)));
+const hasSkin = id => id === 'standard' || (SKINS[id]?.rank ? rank() >= SKINS[id].rank : save.skins.includes(id));
+const nextSkin = () => (isSkin(save.skinNext) && !SKINS[save.skinNext].rank && !hasSkin(save.skinNext) ? save.skinNext : Object.keys(SKINS).find(id => !SKINS[id].rank && !hasSkin(id)));
 const skinMinutes = () => Math.max(1, Math.ceil((SKIN_TIME - save.skinTime) / 60));
 let unsavedTime = 0;
 function trainSkin(dt) { // called while you are really playing; one skin at a time
@@ -3160,6 +3240,7 @@ function addXp(amount) {
   save.xp += amount;
   session.xp += amount;
   if (rank() > oldRank) announce('Rank up', `Rank ${rank()}`);
+  for (const skin of Object.values(SKINS)) if (skin.rank > oldRank && skin.rank <= rank()) announce('New skin unlocked', skin.name, true);
   for (const [id, need] of Object.entries(GUN_RANK)) if (need > oldRank && need <= rank()) announce('New gun unlocked', GUNS[id].name, true);
   for (let i = oldTier; i < passTier(); i++) {
     const item = passItem(PASS[i]);
@@ -3326,9 +3407,9 @@ const PAGES = {
     return `<div class="skins">${Object.entries(SKINS).map(([id, skin]) => {
       const open = hasSkin(id), next = id === target;
       return `<button class="tile ${save.skin === id ? 'on' : ''} ${open ? '' : 'shut'}" data-pick="skin:${id}">${picture('skin', id)}<span>${skin.name}</span>${
-        next ? `<i><em style="width:${save.skinTime / SKIN_TIME * 100}%"></em></i>` : ''}<small>${save.skin === id ? 'Wearing' : open ? 'Unlocked' : next ? `${skinMinutes()} min left` : 'Locked'}</small></button>`;
+        next ? `<i><em style="width:${save.skinTime / SKIN_TIME * 100}%"></em></i>` : ''}<small>${save.skin === id ? 'Wearing' : open ? 'Unlocked' : next ? `${skinMinutes()} min left` : skin.rank ? `Reach rank ${skin.rank}` : 'Locked'}</small></button>`;
     }).join('')}</div>
-      <p class="hint">${target ? 'Each skin takes 15 minutes of play, one at a time. Tap a locked skin to work on that one; your minutes carry over.' : 'You have every skin.'} Armour always shows your team colour.</p>`;
+      <p class="hint">${target ? 'Each skin takes 15 minutes of play, one at a time. Tap a locked skin to work on that one; your minutes carry over.' : 'You have every timed skin.'} Videotaper is for rank 100. Armour always shows your team colour.</p>`;
   },
   pass() {
     const tier = passTier(), full = tier >= PASS.length, into = full ? TIER_XP : save.xp % TIER_XP;
@@ -3375,7 +3456,7 @@ $('pane').addEventListener('click', e => {
   if (!key) return;
   const [kind, id] = key.split(':');
   if (kind === 'graphics') { save.settings.graphics = id; applyGraphics(); }
-  else if (kind === 'skin') { if (!isSkin(id)) return; if (hasSkin(id)) save.skin = id; else save.skinNext = id; }
+  else if (kind === 'skin') { if (!isSkin(id)) return; if (hasSkin(id)) save.skin = id; else if (!SKINS[id].rank) save.skinNext = id; }
   else if (!isUnlocked(kind, id)) return;
   else save[kind] = id;
   persist();
@@ -3477,7 +3558,7 @@ function currentSpread(w) {
   return (lerp(w.spread, w.adsSpread, a) + weapon.bloom * (1 - 0.8 * a) + moving * 0.012 * (1 - 0.85 * a)) * steady +
          (player.onGround ? 0 : 0.035 * (1 - 0.4 * a));
 }
-const lookEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const lookEuler = new THREE.Euler(0, 0, 0, 'YXZ'), BRASS = new THREE.Color(0xd8ad50);
 function fireWeapon() {
   const i = weapon.index, w = WEAPONS[i], pellets = w.pellets || 1;
   if (w.melee) return swipe(w);
@@ -3491,14 +3572,14 @@ function fireWeapon() {
   const spread = currentSpread(w);
   lookEuler.set(player.pitch, player.yaw, 0);
   const origin = V(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
-  const from = V(0.16 * (1 - weapon.ads), -0.13, -0.9).applyEuler(lookEuler).add(origin);
+  const from = ownMuzzle();
   const hits = new Map();
   let end;
   for (let p = 0; p < pellets; p++) {
     const r = spread * Math.sqrt(Math.random()), angle = rand(0, Math.PI * 2);
     const dir = V(Math.cos(angle) * r, Math.sin(angle) * r, -1).normalize().applyEuler(lookEuler);
-    const hit = traceShot(player, origin, dir);
-    end = origin.clone().addScaledVector(dir, hit.t);
+    const hit = aimShot(origin, dir);
+    end = hit.end;
     if (p < 4) tracer(from, end, true);
     if (!hit.actor) { strike(end, p > 1); continue; }
     if (p < 3) blood(end, dir);
@@ -3532,8 +3613,8 @@ function fireWeapon() {
   muzzleFlash.userData.size = rand(0.8, 1.2) * (w.pistol ? 0.75 : 1) * (w.pellets || w.scope ? 1.5 : w.id === 'hornet' ? 0.5 : 1);
   weapon.shake = Math.min(1.8, weapon.shake + 0.6 * w.punch);
   weapon.cycled = !w.cycle;
-  if (!w.cycle && w.id !== 'stubby') ejectCasing(w.model);
-  barrelSmoke(w.model);
+  worldFlash(from);
+  if (!w.cycle && w.id !== 'stubby') particle(from.clone().addScaledVector(V(0, 0, -1).applyEuler(lookEuler), -0.5), BRASS, 0.012, 0.03, V(Math.cos(player.yaw) * rand(1.5, 2.5), rand(1.5, 2.5), -Math.sin(player.yaw) * rand(1.5, 2.5)), 0.5, 9);
   sfx.gun(w);
   noiseAlert(player);
 }
@@ -3542,6 +3623,7 @@ function swipe(w) {
   weapon.queued = player.protect = 0;
   weapon.kickZ.v -= 3.2; weapon.kickPitch.v -= 4; weapon.kickRoll.v += pick([-6, 6]);
   sfx.claw();
+  view.swing = 0.3;
   const target = claw(player, player.yaw), hits = new Map(), at = target ? target.pos : player.pos, end = V(at.x, at.y + 1.2, at.z);
   if (target) { hits.set(target, { body: 1, head: 0 }); blood(end, V(0, 0.3, 0)); }
   net.shot(w, end, hits);
@@ -3666,6 +3748,7 @@ function updatePlayer(dt) {
   updateCasings(dt);
   if (!player.alive) {
     player.respawn -= dt;
+    avatar.group.visible = false;
     deathCamera(dt);
     weapon.aim = weapon.ads = 0;
     if (touchMode && (mouse.aim || stick.crouch)) { mouse.aim = stick.crouch = false; showToggles(); } // switched on by a tap, so switch off
@@ -3722,11 +3805,11 @@ function updatePlayer(dt) {
     if (player.crouch < 0.3) sfx.step(lerp(0.09, 0.17, weapon.sprint));
   }
   weapon.roll = damp(weapon.roll, weapon.slide > 0 ? 0.11 : -side * 0.014 * (1 - weapon.ads), 10, dt);
-  const headBob = Math.sin(weapon.bob * 2) * lerp(0.016, 0.034, weapon.sprint) * weapon.stride * (1 - 0.85 * weapon.ads);
-  camera.position.set(player.pos.x, player.pos.y + eyeHeight() + headBob + weapon.lift + weapon.land.x * 0.5, player.pos.z);
+  followCamera(dt);
+  poseAvatar(dt);
   weapon.shake = damp(weapon.shake, 0, 16, dt);
   const jolt = weapon.shake * 0.005 * (1 - 0.75 * weapon.ads);
-  camera.rotation.set(player.pitch + rand(-jolt, jolt) * 0.5, player.yaw, weapon.roll + rand(-jolt, jolt));
+  camera.rotation.set(player.pitch + rand(-jolt, jolt) * 0.5, player.yaw, weapon.roll * 0.25 + rand(-jolt, jolt));
 }
 
 function poseWeapon() {
@@ -3784,7 +3867,7 @@ function poseWeapon() {
   muzzleFlash.scale.setScalar((muzzleFlash.userData.size || 1) * (1 - 0.6 * a)); // keep the sight clear
   flashLight.intensity = weapon.flash > 0 ? 12 : 0;
   flashLight.position.set(player.pos.x - Math.sin(player.yaw), player.pos.y + 1.4, player.pos.z - Math.cos(player.yaw));
-  const fov = lerp(save.settings.fov, w.adsFov, a) + (6 * s + 11 * sl) * (1 - a);
+  const fov = lerp(save.settings.fov, w.scope ? w.adsFov : Math.max(w.adsFov, 50), a) + (6 * s + 11 * sl) * (1 - a);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
@@ -3904,7 +3987,7 @@ function updateHud(dt) {
 
   // The gap is the true size of the cone your next shot can land in.
   const gap = 2 + currentSpread(w) / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2;
-  put('crosshair', 'opacity', player.alive ? clamp(1 - weapon.ads * 1.4, 0, 1) * clamp(1 - weapon.sprint, 0, 1) : 0);
+  put('crosshair', 'opacity', player.alive ? (w.scope ? clamp(1 - weapon.ads * 1.4, 0, 1) : 1) * (1 - 0.55 * clamp(weapon.sprint, 0, 1)) : 0);
   const wide = Math.round(gap * 2) / 2, small = Math.round(8 - 4 * weapon.ads);
   if (crossShown !== wide * 100 + small) cross.forEach((line, k) => {
     crossShown = wide * 100 + small;
@@ -3978,8 +4061,9 @@ function resetMatch(sameMap) {
   if (rules === 'infected') countInfected();
   clearEffects();
   clearCorpses();
-  camera.position.set(player.pos.x, 1.6, player.pos.z);
-  camera.rotation.set(0, 0, 0);
+  poseAvatar(0);
+  followCamera(0, true);
+  camera.rotation.set(player.pitch, player.yaw, 0);
   Object.assign(hud, { hurt: 0, hit: 0, kill: false, elim: 0, from: null, dmgT: 0 });
   Object.assign(session, { xp: 0, unlocks: [], chain: 0, lastKill: -99 });
   toasts.length = 0;
@@ -5685,6 +5769,117 @@ setTimeout(census.beat, 1500);
 setInterval(census.beat, 5000);
 addEventListener('pagehide', () => census.reset());
 
+// ---------- third person: your own body and the camera over its right shoulder ----------
+const avatar = Object.assign(createSoldier(BLUE, 'standard'), { joints: STAND.map(() => V()), hands: new THREE.Group() });
+const view = { dist: 3, side: 0.6, legs: 0, turn: 0, walk: 0, swing: 0 };
+avatar.group.add(avatar.hands);
+avatar.group.visible = false;
+scene.add(avatar.group);
+for (const m of Object.values(M)) if (m.isMeshStandardMaterial) m.envMap = viewScene.environment; // the guns keep their shine outside the menu
+for (const w of Object.values(ALL_GUNS)) { // the gun you carry is the real one, without the first-person arms
+  const { group, arms, muzzle } = w.model, prop = group.clone(), parts = [...prop.children], twin = part => parts[group.children.indexOf(part)];
+  prop.remove(...arms.map(twin));
+  prop.traverse(o => { o.castShadow = !!o.isMesh; });
+  prop.visible = false;
+  Object.assign(w, { prop, tip: twin(muzzle), grip: arms[0].userData.home, hold: arms[1].userData.home });
+  avatar.hands.add(prop);
+}
+const ARM = { L: [span(3, 4), span(4, 5)], R: [span(6, 7), span(7, 8)] }, levelGun = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const gunTurn = new THREE.Quaternion(), gunTilt = new THREE.Quaternion(), tiltEuler = new THREE.Euler(), reachDir = V(), pole = V(), handAt = V();
+function reach(shoulder, elbow, hand, [upper, lower]) { // bends an arm so that the hand arrives where it should
+  reachDir.subVectors(hand, shoulder);
+  const d = clamp(reachDir.length(), 0.08, upper + lower - 0.005);
+  reachDir.normalize();
+  hand.copy(shoulder).addScaledVector(reachDir, d);
+  pole.subVectors(elbow, shoulder);
+  pole.addScaledVector(reachDir, -pole.dot(reachDir)).normalize();
+  const a = clamp((upper * upper - lower * lower + d * d) / (2 * d), -upper, upper);
+  elbow.copy(shoulder).addScaledVector(reachDir, a).addScaledVector(pole, Math.sqrt(Math.max(0, upper * upper - a * a)));
+}
+function poseAvatar(dt) {
+  const { group, bones, joints: j, hands } = avatar, { role, vel } = player, w = WEAPONS[weapon.index], armed = !role && !w.melee;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw), speed = Math.hypot(vel.x, vel.z), sl = weapon.slideAmt;
+  dress(avatar, player.team, lookOf(player));
+  // The legs follow where you walk while the body keeps facing the crosshair; a sprint turns all of you.
+  let way = speed > 0.5 && sl < 0.5 ? Math.atan2(-(cos * vel.x - sin * vel.z), -(sin * vel.x + cos * vel.z)) : 0;
+  const back = Math.abs(way) > 1.7;
+  if (back) way -= Math.sign(way) * Math.PI;
+  view.legs = damp(view.legs, way * (1 - weapon.sprint), 12, dt);
+  view.turn = damp(view.turn, way * weapon.sprint, 12, dt);
+  view.walk += dt * speed * 2.3 * (back ? -1 : 1);
+  view.swing = Math.max(0, view.swing - dt);
+  const swipe = view.swing > 0 ? Math.sin(view.swing / 0.3 * Math.PI * 2) * 0.9 : 0, stepping = player.onGround && sl < 0.5 ? speed : 0;
+  poseJoints(j, view.walk, stepping, player.crouch, player.pitch + weapon.kickPitch.x * 0.5 + swipe, role);
+  if (!player.onGround) for (const [knee, foot, z] of [[10, 11, 0.16], [13, 14, -0.12]]) { j[foot].y += 0.2; j[foot].z += z; j[knee].y += 0.1; j[knee].z -= 0.12; }
+  if (sl > 0.01) { // one leg stretched out in front
+    for (const [i, x, y, z] of [[14, 0.13, 0.09, -0.82], [13, 0.13, 0.33, -0.42], [11, -0.15, 0.08, -0.12], [10, -0.17, 0.42, -0.36]]) j[i].lerp(handAt.set(x, y, z), sl);
+    for (const i of UPPER) j[i].z += 0.16 * sl;
+  }
+  for (const i of [9, 10, 11, 12, 13, 14]) {
+    const a = view.legs * (i === 9 || i === 12 ? 0.5 : 1), s = Math.sin(a), c = Math.cos(a), { x, z } = j[i];
+    j[i].x = x * c + z * s; j[i].z = z * c - x * s;
+  }
+  if (w.pistol && armed) { // held out in front instead of against the shoulder
+    handAt.subVectors(j[16], j[15]).normalize().multiplyScalar(0.24);
+    for (const i of [8, 15, 16]) j[i].add(handAt);
+    j[8].x += 0.05; j[8].y += 0.06 + 0.1 * weapon.ads;
+    reach(j[6], j[7], j[8], ARM.R);
+  } else if (armed) { // at the right shoulder, where the camera can see it
+    handAt.set(0.15, 0.05 + 0.1 * weapon.ads, -0.06);
+    for (const i of [8, 15, 16]) j[i].add(handAt);
+    reach(j[6], j[7], j[8], ARM.R);
+  }
+  placeBones(bones, j, true);
+  bones[RIFLE].scale.setScalar(armed ? 0.0001 : 1); // the plain rifle that belongs to the body
+  for (const gun of Object.values(ALL_GUNS)) gun.prop.visible = armed && gun === w;
+  if (armed) {
+    const p = weapon.reload > 0 ? clamp(1 - weapon.reload / weapon.reloadTime, 0, 1) : 0, tilt = track(p, [[0, 0], [0.15, 1], [0.66, 1], [0.82, 0.3], [1, 0]]);
+    const toMag = track(p, [[0, 0], [0.13, 1], [0.66, 1], [0.8, 0], [1, 0]]), out = track(p, [[0.15, 0], [0.3, 1], [0.42, 1], [0.6, 0.06], [0.65, 0]]);
+    gunTilt.setFromEuler(tiltEuler.set(tilt * 0.3 - smooth(weapon.drop) * 0.9, 0, -tilt * 0.4));
+    gunTurn.copy(bones[RIFLE].quaternion).multiply(levelGun).multiply(gunTilt);
+    hands.quaternion.copy(gunTurn);
+    hands.position.copy(j[8]).sub(handAt.copy(w.grip).applyQuaternion(gunTurn)).add(handAt.set(0, 0, clamp(weapon.kickZ.x, -0.05, 0.09)).applyQuaternion(gunTurn));
+    j[5].copy(w.hold).lerp(w.model.magGrab, toMag);
+    j[5].y -= out * 0.24 * toMag + 0.02;
+    j[5].applyQuaternion(gunTurn).add(hands.position);
+    reach(j[3], j[4], j[5], ARM.L);
+    placeBones(bones, j, true);
+  }
+  bones[L_FOOT].rotation.y = bones[R_FOOT].rotation.y = view.legs;
+  group.position.set(player.pos.x, player.pos.y + weapon.lift, player.pos.z);
+  group.rotation.set(0, player.yaw + view.turn, 0);
+  group.scale.setScalar(sizeOf(player));
+}
+const camBack = V(), camRight = V(), shoulder = V(), camEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+function followCamera(dt, snap) {
+  const w = WEAPONS[weapon.index], a = weapon.ads, size = sizeOf(player), far = w.scope ? 1 - a : 1; // a scope is looked through
+  camRight.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  camBack.set(0, 0, 1).applyEuler(camEuler.set(player.pitch, player.yaw, 0));
+  shoulder.set(player.pos.x, player.pos.y + eyeHeight() + weapon.lift + weapon.land.x * 0.3, player.pos.z);
+  const side = Math.max(0, Math.min(lerp(0.68, 0.55, a) * size * far, rayWorld(shoulder, camRight, 1.5) - 0.25));
+  view.side = snap || side < view.side ? side : damp(view.side, side, 9, dt);
+  shoulder.addScaledVector(camRight, view.side);
+  shoulder.y += lerp(0.24, 0.1, a) * size * far;
+  const want = lerp(3, 1.5, a) * size * far, free = Math.max(0, Math.min(want, rayWorld(shoulder, camBack, want + 0.4) - 0.3)); // never inside a wall
+  view.dist = snap || free < view.dist ? free : damp(view.dist, free, 8, dt);
+  camera.position.copy(shoulder).addScaledVector(camBack, view.dist);
+  avatar.group.visible = player.alive && view.dist > 0.75;
+}
+const ownMuzzle = () => {
+  const w = WEAPONS[weapon.index];
+  if (!avatar.group.visible) return V(0.12, -0.13, -0.9).applyEuler(lookEuler).add(shoulder);
+  avatar.group.updateWorldMatrix(true, true);
+  return (w.prop.visible ? w.tip : avatar.muzzle).getWorldPosition(V());
+};
+// The crosshair belongs to the camera, the bullet to you: it flies from your eyes to whatever the crosshair covers.
+function aimShot(origin, dir) {
+  const start = camera.position.clone().addScaledVector(dir, Math.max(0, V().subVectors(origin, camera.position).dot(dir)) + 0.15);
+  const seen = traceShot(player, start, dir), end = start.addScaledVector(dir, seen.t), to = V().subVectors(end, origin), len = to.length();
+  if (len < 0.6 || to.dot(dir) < len * 0.3) { const hit = traceShot(player, origin, dir); return { ...hit, end: origin.clone().addScaledVector(dir, hit.t) }; }
+  const near = traceShot(player, origin, to.divideScalar(len));
+  return near.t < len - 0.45 ? { ...near, end: origin.clone().addScaledVector(to, near.t) } : { ...seen, end };
+}
+
 // ----- the wheel -----
 function spinWheel() {
   intro = WHEEL_TIME;
@@ -5748,7 +5943,7 @@ function startStrike(x, z, seed) {
 }
 function aimStrike() { // where you are looking
   if (player.role !== 'juggernaut' || !player.alive) return;
-  const from = V(player.pos.x, player.pos.y + eyeHeight(), player.pos.z);
+  const from = camera.position;
   const dir = V(0, 0, -1).applyEuler(lookEuler.set(player.pitch, player.yaw, 0)), reach = Math.min(45, rayWorld(from, dir, 45));
   requestStrike(player, from.x + dir.x * reach, from.z + dir.z * reach);
 }
@@ -5820,8 +6015,6 @@ function render() {
   renderer.render(scene, camera);
   if (started && player.alive && !cine) {
     poseWeapon();
-    renderer.clearDepth();
-    renderer.render(viewScene, viewCam);
   }
 }
 let last = performance.now();
@@ -5866,6 +6059,8 @@ function warmUp() {
   strikeRing.visible = jet.visible = true;
   for (const m of models) { m.group.visible = true; m.group.traverse(o => { o.frustumCulled = false; }); }
   rig.position.set(0, -0.2, -0.6);
+  avatar.group.visible = true; avatar.group.position.copy(at);
+  for (const w of Object.values(ALL_GUNS)) { w.prop.visible = true; w.prop.traverse(o => { o.frustumCulled = false; }); }
   models[0].muzzle.add(muzzleFlash);
   muzzleFlash.visible = true;
   renderer.clear();
@@ -5873,6 +6068,7 @@ function warmUp() {
   renderer.clearDepth();
   renderer.render(viewScene, viewCam);
   strikeRing.visible = jet.visible = false;
+  poseAvatar(0); avatar.group.visible = false;
   clearEffects();
 }
 applyStyle();
@@ -5891,7 +6087,7 @@ $('sub').textContent = INTRO + (touchMode ? ' Best with your phone sideways.' : 
 
 // Small hook for automated testing: advance the simulation without pointer lock.
 window.__tdm = {
-  census, horde, globs, zones, get cine() { return cine; }, tickCine, get beam() { return beam; }, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
+  census, avatar, view, poseAvatar, followCamera, horde, globs, zones, get cine() { return cine; }, tickCine, get beam() { return beam; }, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
   SKINS, LOOKS, RULES, createSoldier, placeBones, poseJoints, STAND, nextSkin, hasSkin, trainSkin, castRoles, spinWheel, strikes, startStrike, requestStrike, quality, ALL_GUNS, effects,
   get rules() { return rules; }, set rules(v) { rules = v; }, get played() { return played; }, set played(v) { played = v; }, get intro() { return intro; }, get slots() { return slots; }, get over() { return over; }, get strikeWait() { return strikeWait; }, set strikeWait(v) { strikeWait = v; },
   net, actors, player, bots, score, weapon, keys, mouse, blocked, cellAt, WEAPONS, trySlide, switchTo, startReload,
