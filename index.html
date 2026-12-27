@@ -2,17 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b14">
 <title>TeamDat - Team Deathmatch</title>
 <style>
   /* Blue and red run through everything: --blue leads, --red answers. --mine is the colour of the team you are on. */
   :root { --blue: #3d9bff; --red: #ff4a45; --mine: var(--blue); --on: #04101f; --ink: #eaf0f8; --muted: #8d99ab;
           --panel: rgba(8, 13, 24, .76); --tile: rgba(130,165,220,.08); --line: rgba(150,180,230,.2); }
   body.redteam { --mine: var(--red); }
-  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overscroll-behavior: none; }
   body { overflow: hidden; background: #070b14; color: var(--ink); font: 14px/1.35 Bahnschrift, "Arial Narrow", "Segoe UI", sans-serif;
          text-transform: uppercase; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-  canvas { display: block; }
+  canvas { display: block; touch-action: none; }
   .blue { color: var(--blue); } .red { color: var(--red); }
   small { display: block; font-size: 11px; letter-spacing: .12em; color: var(--muted); }
   em { font-style: normal; } u { text-decoration: none; }
@@ -89,7 +94,7 @@
 
   button { cursor: pointer; display: flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); background: var(--panel);
            color: var(--ink); font: inherit; text-transform: uppercase; letter-spacing: .06em; }
-  button:hover:enabled { background: var(--blue); border-color: var(--blue); color: var(--on); }
+  @media (hover: hover) { button:hover:enabled { background: var(--blue); border-color: var(--blue); color: var(--on); } }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
   button:disabled { cursor: default; }
 
@@ -104,7 +109,7 @@
   nav { width: 210px; flex: none; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   nav button, .switch { min-width: 190px; padding: 6px 14px; font-size: 16px; background: var(--tile); border-color: transparent; }
   #play { background: var(--blue); color: var(--on); padding-block: 10px; font-size: 22px; font-weight: 700; border-right: 8px solid var(--red); }
-  #play:hover { background: #6db5ff; border-right-color: var(--red); }
+  @media (hover: hover) { #play:hover { background: #6db5ff; border-right-color: var(--red); } }
   .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .switch input { position: absolute; opacity: 0; }
   .switch span::after { content: "Off"; color: var(--red); margin-left: 8px; }
@@ -115,7 +120,7 @@
 
   #tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
   #tabs button { border: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; padding: 6px 14px; color: var(--muted); }
-  #tabs button:hover { background: var(--tile); color: var(--ink); }
+  @media (hover: hover) { #tabs button:hover { background: var(--tile); color: var(--ink); } }
   #tabs button.on { color: var(--ink); border-bottom-color: var(--blue); }
   #pane > small { margin: 14px 0 5px; }
   .hint { margin-top: 12px; font-size: 12px; color: var(--muted); }
@@ -125,8 +130,8 @@
   .tile img { width: 100%; height: 48px; object-fit: contain; }
   .tile.on { border-color: var(--blue); box-shadow: inset 0 -4px var(--blue); background: rgba(61,155,255,.17); }
   .secondary .tile.on { border-color: var(--red); box-shadow: inset 0 -4px var(--red); background: rgba(255,74,69,.17); }
-  .tile:hover:enabled { background: rgba(61,155,255,.3); color: var(--ink); }
-  .secondary .tile:hover:enabled { background: rgba(255,74,69,.3); border-color: var(--red); }
+  @media (hover: hover) { .tile:hover:enabled { background: rgba(61,155,255,.3); color: var(--ink); } }
+  @media (hover: hover) { .secondary .tile:hover:enabled { background: rgba(255,74,69,.3); border-color: var(--red); } }
   .tile:disabled { color: var(--muted); } .tile:disabled img { filter: brightness(.3); }
   .lock { position: absolute; top: 24px; left: 0; right: 0; font-size: 14px; color: var(--ink); }
   .bars { display: grid; grid-template-columns: 132px repeat(4, 1fr); gap: 14px; align-items: center; margin-top: 8px; font-size: 12px; }
@@ -162,8 +167,8 @@
   footer { display: flex; gap: 22px; padding: 10px 40px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: rgba(0,0,0,.35); }
   .menu #stats, .menu #gains, .menu #again, .over #again { display: none; }
   #mp { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; width: 190px; }
-  #mp input { user-select: text; width: 100%; padding: 6px 10px; background: #0009; border: 1px solid var(--line); color: var(--ink);
-              font: inherit; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; }
+  #mp input { -webkit-user-select: text; user-select: text; width: 100%; padding: 6px 10px; background: #0009; border: 1px solid var(--line); color: var(--ink);
+              font: inherit; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; } /* under 16px iPhones zoom in */
   .join { display: flex; gap: 4px; }
   #mp .join input { width: 92px; flex: none; }
   #mp .join button { min-width: 0; flex: 1; }
@@ -175,6 +180,55 @@
   body.client #restart, body.client #again { display: none !important; }
   @media (max-width: 760px) { main { flex-direction: column; gap: 18px; padding: 16px; } header, footer { padding-inline: 16px; } #tabs, footer { flex-wrap: wrap; }
     .bars, #stats { grid-template-columns: repeat(2, 1fr); } .slider, .mission { grid-template-columns: 1fr 90px 50px; } }
+
+  /* ----- touch controls ----- */
+  #touch { display: none; position: fixed; inset: 0; z-index: 4; touch-action: none;
+           --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --t: env(safe-area-inset-top, 0px); }
+  body.touch.live #touch { display: block; }
+  #touch * { touch-action: none; }
+  #touch button { position: absolute; justify-content: center; padding: 0; width: 60px; height: 60px; border-radius: 50%; font-size: 12px; letter-spacing: 0;
+                  background: rgba(8,13,24,.5); border: 2px solid rgba(200,215,240,.45); text-shadow: 0 1px 2px #000; }
+  #touch button.on, #touch button:active { background: var(--mine); border-color: var(--mine); color: var(--on); text-shadow: none; }
+  #touch [data-btn=fire] { width: 84px; height: 84px; right: calc(88px + var(--r)); bottom: calc(58px + var(--b)); font-size: 15px; border-color: var(--mine); }
+  #touch [data-btn=jump] { right: calc(16px + var(--r)); bottom: calc(82px + var(--b)); }
+  #touch [data-btn=crouch] { right: calc(16px + var(--r)); bottom: calc(14px + var(--b)); }
+  #touch [data-btn=aim] { right: calc(16px + var(--r)); bottom: calc(150px + var(--b)); }
+  #touch [data-btn=swap] { right: calc(100px + var(--r)); bottom: calc(152px + var(--b)); width: 54px; height: 54px; }
+  #touch [data-btn=reload] { right: calc(182px + var(--r)); bottom: calc(24px + var(--b)); width: 54px; height: 54px; }
+  #touch [data-btn=pause] { right: calc(8px + var(--r)); top: calc(8px + var(--t)); width: 44px; height: 44px; border-radius: 6px; font-size: 16px; }
+  #stick { position: absolute; left: calc(92px + var(--l)); bottom: calc(-16px + var(--b)); width: 104px; height: 104px; margin: -52px; transform: translateY(-88px);
+           border: 2px solid rgba(200,215,240,.35); border-radius: 50%; opacity: .55; pointer-events: none; }
+  #stick.held { opacity: 1; transform: none; }
+  #stick.run { border-color: var(--mine); }
+  #knob { position: absolute; left: 27px; top: 27px; width: 46px; height: 46px; border-radius: 50%; background: rgba(200,215,240,.45); }
+  #stick.run #knob { background: var(--mine); }
+
+  .touch #restart, .touch footer { display: none !important; }
+  .touch #score { top: calc(6px + env(safe-area-inset-top, 0px)); grid-template-columns: 104px 50px 104px; padding: 4px 0; }
+  .touch .team { padding: 0 8px; } .touch .team b { font-size: 21px; } .touch .team span { font-size: 11px; letter-spacing: .1em; } .touch .team i { height: 6px; }
+  .touch .goal { font-size: 9px; letter-spacing: 0; } .touch .goal strong { font-size: 15px; }
+  .touch #health { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); bottom: auto; width: 112px; padding: 3px 8px 6px; }
+  .touch #health small { display: none; } .touch #health b { font-size: 22px; } .touch #health i { height: 6px; }
+  .touch #ammo { right: auto; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); min-width: 0; padding: 3px 12px 4px; text-align: center; border-right: 0; border-bottom: 3px solid var(--mine); }
+  .touch #ammo .count b { font-size: 22px; } .touch .slots { display: none; }
+  .touch #feed { top: calc(58px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .touch #feed div { font-size: 11px; padding: 2px 7px; } .touch #feed div:nth-last-child(n+4) { display: none; }
+  .touch #toast { top: calc(60px + env(safe-area-inset-top, 0px)); font-size: 14px; padding: 4px 14px 5px; min-width: 180px; }
+  .touch #elim { top: calc(50% + 46px); font-size: 15px; } .touch #elim em { font-size: 12px; }
+  .touch #death { bottom: 54px; padding: 6px 14px 8px; width: 230px; } .touch #death strong { font-size: 20px; margin-bottom: 3px; }
+  .touch #dmgdir { width: 170px; height: 170px; margin: -85px; }
+
+  #overlay { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .touch nav button, .touch .switch, .touch .chip, .touch #mp input { min-height: 42px; }
+  .touch .chip { padding-inline: 10px; } .touch #tabs button { min-height: 44px; }
+  .touch header, .touch main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  @media (max-height: 520px) { /* phones held sideways */
+    header { padding-block: 8px; } h1 { font-size: 24px; } main { gap: 20px; padding-block: 12px; } nav { width: 190px; }
+    #tabs { margin-bottom: 10px; } #play { padding-block: 6px; } .cells div, #stats div { padding: 5px; } .cells b, #stats b { font-size: 20px; }
+  }
+  @media (max-width: 760px) { nav { width: 100%; } nav button, .switch, #mp { width: 100%; } .bars > span { grid-column: 1 / -1; } .tally { grid-template-columns: auto 70px; } }
+  @media (orientation: portrait) { .touch #health { top: calc(62px + env(safe-area-inset-top, 0px)); } .touch #toast { top: calc(116px + env(safe-area-inset-top, 0px)); }
+    .touch #ammo { bottom: calc(226px + env(safe-area-inset-bottom, 0px)); } .touch #death { bottom: 290px; } }
 </style>
 </head>
 <body>
@@ -202,6 +256,12 @@
     <div class="slots"><span id="slot0"><kbd>1</kbd><em id="slotname0"></em></span><span id="slot1"><kbd>2</kbd><em id="slotname1"></em></span></div>
   </div>
 </div>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <button data-btn="aim" tabindex="-1">Aim</button><button data-btn="swap" tabindex="-1">Swap</button><button data-btn="fire" tabindex="-1">Fire</button>
+  <button data-btn="jump" tabindex="-1">Jump</button><button data-btn="crouch" tabindex="-1">Crouch</button><button data-btn="reload" tabindex="-1">Reload</button>
+  <button data-btn="pause" tabindex="-1" aria-label="Pause">II</button>
+</div>
 <button id="restart" tabindex="-1">Restart <kbd>&#9003;</kbd></button>
 <div id="overlay" class="menu">
   <header>
@@ -210,9 +270,9 @@
   </header>
   <main>
     <nav>
-      <button id="play">Play</button>
+      <button id="play" disabled>Loading</button>
       <button id="again">Restart match</button>
-      <label class="switch"><input type="checkbox" id="full" checked><span>Fullscreen</span></label>
+      <label class="switch" id="fullrow"><input type="checkbox" id="full" checked><span>Fullscreen</span></label>
       <p id="sub">5 v 5 Team Deathmatch. First to 30 eliminations wins.</p>
       <div id="mp">
         <small>Multiplayer</small>
@@ -243,13 +303,12 @@
 <script>
   // Shown only if the game module never starts (e.g. the Three.js CDN is unreachable).
   addEventListener('load', () => setTimeout(() => {
-    if (!window.__tdm) document.getElementById('sub').textContent =
-      'Could not start: check your internet connection (Three.js loads from a CDN) and that WebGL is enabled.';
-  }, 4000));
+    if (!window.__tdm) { document.getElementById('play').textContent = 'Failed'; document.getElementById('sub').textContent =
+      'Could not start: check your internet connection (Three.js loads from a CDN) and that WebGL is enabled.'; }
+  }, 15000)); // phones on slow networks need a while
 </script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
-import * as THREE from 'three';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 // ---------- constants & helpers ----------
 const WIN_SCORE = 30, HALF_X = 30, HALF_Z = 42, GRAVITY = 20;
@@ -265,6 +324,8 @@ const dist2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0);
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+let touchMode = !!window.matchMedia?.('(pointer: coarse)').matches; // phones and tablets
 
 // ---------- renderer & scenes ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -286,7 +347,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.0);
 sun.position.set(25, 50, 18);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(touchMode ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 130 });
 sun.shadow.bias = -0.0005;
 scene.add(sun);
@@ -301,10 +362,16 @@ const viewSun = new THREE.DirectionalLight(0xffffff, 1.4);
 viewSun.position.set(1, 2, 1);
 viewScene.add(viewSun);
 
-addEventListener('resize', () => {
+function fitScreen() {
+  if (!innerWidth || !innerHeight) return;
+  viewCam.fov = innerWidth < innerHeight ? 84 : 55; // keeps the gun in the picture on an upright phone
   for (const c of [camera, viewCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', () => {
+  fitScreen();
 });
+addEventListener('orientationchange', () => { for (const wait of [100, 400, 900]) setTimeout(fitScreen, wait); }); // iPhones report the new size late
 
 // ---------- procedural textures ----------
 function texture(base, draw) {
@@ -2266,7 +2333,7 @@ const PAGES = {
   },
   settings: () => slider('fov', 'Field of view', 60, 100, 1, SETTING_TEXT.fov) + slider('sens', 'Mouse sensitivity', 0.2, 3, 0.05, SETTING_TEXT.sens) +
     slider('volume', 'Volume', 0, 1, 0.05, SETTING_TEXT.volume) + `<small>Controls</small><div class="keys">${
-    [['Move', 'WASD'], ['Shoot', 'LMB'], ['Aim', 'RMB'], ['Reload', 'R'], ['Sprint', 'Shift'], ['Jump', 'Space'], ['Crouch', 'C'], ['Slide', 'Shift + C'], ['Primary', '1'], ['Secondary', '2'], ['Swap', 'Q'], ['Swap', 'Wheel']]
+    (touchMode ? [['Move', 'Left thumb'], ['Sprint', 'Push past the ring'], ['Look', 'Drag right side'], ['Shoot', 'Hold and drag'], ['Aim', 'Tap on / off'], ['Slide', 'Sprint + Crouch']] : [['Move', 'WASD'], ['Shoot', 'LMB'], ['Aim', 'RMB'], ['Reload', 'R'], ['Sprint', 'Shift'], ['Jump', 'Space'], ['Crouch', 'C'], ['Slide', 'Shift + C'], ['Primary', '1'], ['Secondary', '2'], ['Swap', 'Q'], ['Swap', 'Wheel']])
       .map(([what, key]) => `<div>${what}<kbd>${key}</kbd></div>`).join('')}</div>`,
 };
 let page = 'loadout';
@@ -2307,6 +2374,7 @@ $('pname').addEventListener('change', () => { save.name = cleanName($('pname').v
 const SLIDE_TIME = 0.8;
 const keys = new Set();
 const mouse = { fire: false, aim: false };
+const stick = { x: 0, y: 0, run: false, crouch: false }; // touch: thumb position, pushed far enough to sprint, crouch switched on
 const spring = () => ({ x: 0, v: 0 });
 const weapon = {
   index: 0, next: 0, drop: 0, ammo: WEAPONS.map(w => w.mag), cool: 0, queued: 0, reload: 0, reloadTime: 1,
@@ -2317,7 +2385,7 @@ const weapon = {
 };
 const eyeHeight = () => 1.6 - 0.72 * player.crouch;
 const smooth = t => t * t * (3 - 2 * t);
-const crouchKey = () => keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
+const crouchKey = () => stick.crouch || keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
 // Keyframe track: [[time, value], ...] with eased blending between keys.
 function track(t, keyframes) {
   if (t <= keyframes[0][0]) return keyframes[0][1];
@@ -2481,7 +2549,7 @@ function updateWeapon(dt) {
     if (weapon.reload <= 0) weapon.ammo[i] = w.mag;
   }
   const ready = weapon.reload <= 0 && weapon.next === i && weapon.drop < 0.15 && weapon.sprint < 0.5;
-  if ((weapon.queued > 0 || (w.auto && mouse.fire)) && weapon.cool <= 0 && ready) {
+  if ((weapon.queued > 0 || ((w.auto || touchMode) && mouse.fire)) && weapon.cool <= 0 && ready) {
     if (weapon.ammo[i] > 0) fireWeapon();
     else { sfx.empty(); weapon.queued = 0; startReload(); }
   }
@@ -2554,16 +2622,18 @@ function updatePlayer(dt) {
     player.respawn -= dt;
     deathCamera(dt);
     weapon.aim = weapon.ads = 0;
+    if (touchMode && (mouse.aim || stick.crouch)) { mouse.aim = stick.crouch = false; showToggles(); } // switched on by a tap, so switch off
     if (player.respawn <= 0 && net.role !== 'client') resetPlayer(); // joined players wait for the host
     return;
   }
   regen(player, dt);
   const w = WEAPONS[weapon.index], crouching = crouchKey();
-  const fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
-  const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  const len = Math.hypot(fwd, side) || 1, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const fwd = clamp((keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) - stick.y, -1, 1);
+  const side = clamp((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stick.x, -1, 1);
+  const len = Math.max(1, Math.hypot(fwd, side)), // a stick pushed halfway walks slowly
+         sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   weapon.sprinting = weapon.slide <= 0 && fwd > 0 && !crouching && !mouse.aim && !mouse.fire && weapon.queued <= 0 &&
-                     (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+                     (stick.run || keys.has('ShiftLeft') || keys.has('ShiftRight'));
   weapon.slideCool -= dt;
   weapon.jump -= dt; // a jump pressed just before landing, or just after leaving a ledge, still counts
   weapon.air = player.onGround ? 0 : weapon.air + dt;
@@ -2758,7 +2828,7 @@ function updateHud(dt) {
 
   const reloading = weapon.reload > 0;
   $('reload').style.opacity = player.alive && (reloading || low) ? 1 : 0;
-  $('status').textContent = reloading ? 'Reloading' : 'Press R to reload';
+  $('status').textContent = reloading ? 'Reloading' : touchMode ? 'Low ammo' : 'Press R to reload';
   $('rtrack').style.visibility = reloading ? 'visible' : 'hidden';
   $('rfill').style.width = reloading ? (1 - weapon.reload / weapon.reloadTime) * 100 + '%' : '0';
 
@@ -2866,19 +2936,22 @@ function endMatch(winner) {
   net.ended(winner);
   showOverlay('over', won ? 'Victory' : 'Defeat', `${winner === BLUE ? 'Blue' : 'Red'} reached 30 first.`,
     net.role === 'client' ? 'Waiting for host' : 'Play again', winner === BLUE ? 'var(--blue)' : 'var(--red)');
-  document.exitPointerLock();
+  releaseMouse();
 }
 function lockMouse() {
   document.activeElement?.blur?.(); // so game keys don't type into a menu box
   initAudio();
   started = true;
   document.body.classList.add('playing');
-  const request = canvas.requestPointerLock();
-  request?.catch?.(() => { $('sub').textContent = 'The browser blocked mouse capture. Wait a second and click again.'; });
+  if (touchMode) setPlaying(true);
+  else {
+    const request = canvas.requestPointerLock();
+    request?.catch?.(() => { $('sub').textContent = 'The browser blocked mouse capture. Wait a second and click again.'; });
+  }
   if ($('full').checked && !document.fullscreenElement) {
     // In fullscreen, Chrome and Edge let the game keep Ctrl+W instead of closing the tab.
     document.documentElement.requestFullscreen?.()
-      .then(() => navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyR', 'KeyQ', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'Space']))
+      .then(() => touchMode ? screen.orientation?.lock?.('landscape') : navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyR', 'KeyQ', 'ControlLeft', 'ControlRight', 'Digit1', 'Digit2', 'Space']))
       .catch(() => {});
   }
 }
@@ -2898,27 +2971,36 @@ $('restart').addEventListener('click', () => {
 });
 $('again').addEventListener('click', () => $('restart').click());
 canvas.addEventListener('click', () => { if (started && !locked && !over) lockMouse(); });
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
+document.addEventListener('pointerlockchange', () => { if (!touchMode || document.pointerLockElement) setPlaying(document.pointerLockElement === canvas); });
+function releaseMouse() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  else if (locked) setPlaying(false);
+}
+// Enters or leaves the action: with a mouse this follows the pointer lock, with touch it is called directly.
+function setPlaying(on) {
+  locked = on;
+  document.body.classList.toggle('live', on);
   keys.clear();
   mouse.fire = mouse.aim = false;
+  releaseTouches();
   if (locked) $('overlay').style.display = 'none';
   else if (started && !over) {
     if (net.role === 'solo') showOverlay('pause', 'Paused', 'The match is waiting for you.', 'Resume');
     else showOverlay('pause', 'Menu', 'The match is still running.', 'Resume');
   }
-});
-document.addEventListener('mousemove', e => {
+}
+document.addEventListener('mousemove', e => { if (!touchMode) turn(e.movementX, e.movementY); });
+function turn(dx, dy) { // in mouse pixels
   if (!locked || !player.alive) return;
   const sens = 0.0022 * save.settings.sens * Math.min(1, camera.fov / save.settings.fov);
-  player.yaw -= e.movementX * sens;
-  player.pitch = clamp(player.pitch - e.movementY * sens, -1.5, 1.5);
-  if (e.movementY > 0) weapon.recoil = Math.max(0, weapon.recoil - e.movementY * sens); // recoil you already countered
-  weapon.swayX = clamp(weapon.swayX + e.movementX * 0.0005, -0.09, 0.09); // the weapon trails the view
-  weapon.swayY = clamp(weapon.swayY + e.movementY * 0.0004, -0.07, 0.07);
-});
+  player.yaw -= dx * sens;
+  player.pitch = clamp(player.pitch - dy * sens, -1.5, 1.5);
+  if (dy > 0) weapon.recoil = Math.max(0, weapon.recoil - dy * sens); // recoil you already countered
+  weapon.swayX = clamp(weapon.swayX + dx * 0.0005, -0.09, 0.09); // the weapon trails the view
+  weapon.swayY = clamp(weapon.swayY + dy * 0.0004, -0.07, 0.07);
+}
 document.addEventListener('mousedown', e => {
-  if (!locked) return;
+  if (!locked || touchMode) return;
   if (e.button === 0) { mouse.fire = true; weapon.queued = 0.2; }
   if (e.button === 2) mouse.aim = true;
 });
@@ -2951,7 +3033,115 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2') switchTo(1);
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); mouse.fire = mouse.aim = false; });
+addEventListener('blur', () => { keys.clear(); mouse.fire = mouse.aim = false; releaseTouches(); });
+
+// ---------- touch controls (phones and tablets) ----------
+// Left side: a stick that appears under your thumb. Everywhere else: drag to look, plus buttons.
+// Every finger is tracked by its id, so lifting one never lets go of what another is holding.
+const STICK_RADIUS = 52, STICK_RUN = 1.15;
+const fingers = new Map(); // finger id: { role, x, y }
+const buttonFor = role => $('touch').querySelector(`[data-btn="${role}"]`);
+function moveStick(finger, x, y) {
+  let dx = (x - finger.x0) / STICK_RADIUS, dy = (y - finger.y0) / STICK_RADIUS;
+  const reach = Math.hypot(dx, dy);
+  if (reach > 1.6) { // the base follows a thumb that slides far away
+    finger.x0 += dx * (1 - 1.6 / reach) * STICK_RADIUS;
+    finger.y0 += dy * (1 - 1.6 / reach) * STICK_RADIUS;
+  }
+  if (reach > 1) { dx /= reach; dy /= reach; }
+  stick.x = reach < 0.16 ? 0 : dx; // small dead zone, so a resting thumb stands still
+  stick.y = reach < 0.16 ? 0 : dy;
+  stick.run = reach > STICK_RUN && dy < -0.75; // pushed past the ring and forward
+  if (stick.run) stick.crouch = false;
+  drawStick(finger, dx, dy);
+}
+function drawStick(finger, dx = 0, dy = 0) {
+  const base = $('stick');
+  base.classList.toggle('held', !!finger);
+  base.classList.toggle('run', stick.run);
+  base.style.left = finger ? finger.x0 + 'px' : '';
+  base.style.top = finger ? finger.y0 + 'px' : '';
+  base.style.bottom = finger ? 'auto' : '';
+  $('knob').style.transform = `translate(${dx * STICK_RADIUS}px, ${dy * STICK_RADIUS}px)`;
+}
+function showToggles() {
+  buttonFor('aim')?.classList.toggle('on', mouse.aim);
+  buttonFor('crouch')?.classList.toggle('on', stick.crouch);
+}
+function releaseTouches() {
+  fingers.clear();
+  Object.assign(stick, { x: 0, y: 0, run: false, crouch: false });
+  drawStick(null);
+  buttonFor('fire')?.classList.toggle('on', false);
+  showToggles();
+}
+const wakeAudio = () => { if (audio && audio.ctx.state !== 'running') audio.ctx.resume(); }; // phones silence it after a call or app switch
+$('touch').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!locked) return;
+  wakeAudio();
+  let role = e.target.closest?.('[data-btn]')?.dataset.btn;
+  if (!role) role = e.clientX < innerWidth * 0.42 && ![...fingers.values()].some(f => f.role === 'stick') ? 'stick' : 'look';
+  const finger = { role, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  fingers.set(e.pointerId, finger);
+  try { $('touch').setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
+  if (role === 'stick') moveStick(finger, e.clientX, e.clientY);
+  else if (role === 'fire') { mouse.fire = true; weapon.queued = 0.2; buttonFor('fire')?.classList.toggle('on', true); }
+  else if (role === 'aim') mouse.aim = !mouse.aim;
+  else if (role === 'jump') { weapon.jump = 0.12; stick.crouch = false; }
+  else if (role === 'crouch') { if (weapon.sprinting) trySlide(); else stick.crouch = !stick.crouch; }
+  else if (role === 'reload') startReload();
+  else if (role === 'swap') switchTo(1 - weapon.next);
+  showToggles();
+});
+$('touch').addEventListener('pointermove', e => {
+  const finger = fingers.get(e.pointerId);
+  if (!finger || !locked) return;
+  const dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+  finger.x = e.clientX;
+  finger.y = e.clientY;
+  if (finger.role === 'stick') moveStick(finger, e.clientX, e.clientY);
+  else if (finger.role !== 'pause') turn(dx * 2.4, dy * 2); // you can keep aiming while holding any button
+});
+function liftFinger(e) {
+  const finger = fingers.get(e.pointerId);
+  if (!finger || !fingers.delete(e.pointerId)) return;
+  wakeAudio();
+  const { role } = finger;
+  if ([...fingers.values()].some(f => f.role === role)) return;
+  if (role === 'stick') { Object.assign(stick, { x: 0, y: 0, run: false }); drawStick(null); }
+  if (role === 'fire') { mouse.fire = false; buttonFor('fire')?.classList.toggle('on', false); }
+  if (role === 'pause' && e.type !== 'pointercancel') setPlaying(false);
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('touch').addEventListener(type, liftFinger);
+// Stops scrolling, double-tap zoom, the text magnifier and pretend mouse clicks while playing.
+for (const type of ['touchstart', 'touchmove', 'touchend']) $('touch').addEventListener(type, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, e => e.preventDefault(), { passive: false }); // Safari pinch zoom
+
+function setTouchMode(on) {
+  touchMode = on || !canvas.requestPointerLock; // a browser that cannot capture a mouse always gets touch controls
+  document.body.classList.toggle('touch', touchMode);
+}
+// Whatever you use on the menu decides the controls, so touchscreen laptops work both ways.
+document.addEventListener('pointerdown', e => { if (!locked) setTouchMode(e.pointerType !== 'mouse'); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden && touchMode && locked) setPlaying(false); }); // app switch or screen off
+
+// Phones that cannot keep up get a lower picture resolution, but only while that actually helps.
+const quality = { ratio: Math.min(devicePixelRatio, 1.5), average: 16.7, wait: 3, before: 0, done: false };
+function tuneQuality(ms) {
+  if (!touchMode || !locked || quality.done || ms > 250) return;
+  quality.average += (ms - quality.average) * 0.04;
+  if ((quality.wait -= ms / 1000) > 0) return;
+  quality.wait = 3;
+  if (quality.before && quality.average > quality.before * 0.93) { // no gain: the phone caps its frame rate
+    quality.ratio /= 0.8;
+    quality.done = true;
+  } else if (quality.average > 23 && quality.ratio > 0.7) {
+    quality.before = quality.average;
+    quality.ratio *= 0.8;
+  } else { quality.before = 0; return; }
+  renderer.setPixelRatio(quality.ratio);
+}
 
 // ---------- multiplayer (PeerJS room codes) ----------
 // The host's browser runs the match: bots, health and score. Each friend who joins takes over one bot slot.
@@ -3250,7 +3440,7 @@ const net = {
       arrange(0);
       squad.forEach((b, i) => setName(b, squadNames[i]));
       started = false;
-      document.exitPointerLock();
+      releaseMouse();
       resetMatch();
       this.screen(false);
       showOverlay('menu', 'TeamDat', '5 v 5 Team Deathmatch. First to 30 eliminations wins.', 'Play');
@@ -3303,19 +3493,32 @@ function advance(now) {
   }
   net.tick(dt);
 }
-renderer.setAnimationLoop(now => { advance(now); render(); });
+let frame = 0, lastFrame = 0;
+renderer.setAnimationLoop(now => {
+  tuneQuality(now - lastFrame);
+  lastFrame = now;
+  renderer.shadowMap.autoUpdate = !touchMode; // phones redraw the shadows every third frame
+  if (frame++ % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  advance(now);
+  render();
+});
 try { // browsers stop drawing hidden tabs, which would freeze an online match
   const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
   ticker.onmessage = () => { if (document.hidden && net.role !== 'solo') advance(performance.now()); };
 } catch { /* no background updates in this browser */ }
 applyStyle();
+setTouchMode(touchMode);
+fitScreen();
 resetMatch();
 renderMenu();
+if (!document.documentElement.requestFullscreen) $('fullrow').style.display = 'none'; // iPhones
+Object.assign($('play'), { disabled: false, textContent: 'Play' });
+$('sub').textContent = '5 v 5 Team Deathmatch. First to 30 eliminations wins.' + (touchMode ? ' Best with your phone sideways.' : '');
 
 // Small hook for automated testing: advance the simulation without pointer lock.
 window.__tdm = {
   net, actors, player, bots, score, weapon, keys, mouse, blocked, cellAt, WEAPONS, trySlide, switchTo, startReload,
-  THREE, GUNS, MAPS, PASS, PAGES, M, MAT, boxes, spawns, rig, camera, save, session, toasts, rank, passTier, isUnlocked, addXp, loadMap, findPath, gunIcon, currentSpread,
+  THREE, GUNS, MAPS, PASS, PAGES, M, MAT, boxes, spawns, rig, camera, save, session, toasts, rank, passTier, isUnlocked, addXp, loadMap, findPath, gunIcon, currentSpread, stick, fingers, quality, viewCam, get touchMode() { return touchMode; }, get locked() { return locked; },
   get map() { return map; }, get hotspots() { return hotspots; }, get arena() { return arena; }, get mapIndex() { return mapIndex; }, poseWeapon,
   sim(seconds) {
     started = true;
