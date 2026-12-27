@@ -1424,7 +1424,7 @@ function resetActor(a) {
 }
 function damage(target, amount, attacker, head) {
   if (!target.alive || target.away || target.protect > 0 || over || net.role === 'client') return; // the host decides damage
-  target.hp -= amount;
+  target.hp -= amount * force(target, attacker, head);
   target.lastHurt = time;
   if (target === player) hurtPlayer(attacker);
   else if (target.remote) net.hurt(target, attacker);
@@ -1492,12 +1492,14 @@ const LOOKS = { ...SKINS,
 Object.assign(LOOKS, {
   walker: { suit: 0xb9b4a0, pattern: ['weave', '#b3ad98', '#8b2a22'] }, runner: { suit: 0x8a4a24, pattern: ['tape', '#8a4a24', '#d9c9a0'] },
   brute: { suit: 0x8d9a78 }, mutant: { suit: 0x6d5a80 }, abomination: { suit: 0x9a86a0 }, red: { suit: 0xa01712, shine: 0x662018 }, green: { suit: 0x4f7a2a, shine: 0x3a5a20 },
+  crawler: { suit: 0x7d8a70 }, bloater: { suit: 0xb0a860, shine: 0x55552a }, screamer: { suit: 0xc9c4cc, pattern: ['lines', '#c4bfc8', '#6b1a1a'] }, riot: { suit: 0x20262e, shine: 0x445566 },
   death: { suit: 0x15131a, pattern: ['lines', '#1b1822', '#0b0a0f'] },
 });
-for (const id of ['walker', 'runner', 'brute', 'mutant', 'abomination', 'red', 'green', 'death']) Object.assign(LOOKS[id], { name: id, zombie: true, horror: true, gear: 0x33302c, dark: 0x1c1a19, eyes: 0xffffff });
+for (const id of ['walker', 'runner', 'brute', 'mutant', 'abomination', 'red', 'green', 'death', 'crawler', 'bloater', 'screamer', 'riot']) Object.assign(LOOKS[id], { name: id, zombie: true, horror: true, gear: 0x33302c, dark: 0x1c1a19, eyes: 0xffffff });
 
 // Arms and legs shared by most of them; the numbers make them thin, thick or clawed.
-function limbs({ loft, block, tint, on }, { skin, sleeve = skin, trouser = skin, boot = skin, arm = 1, fore = arm, left = 1, right = 1, leg = 1, claw = 0, nail = tint(0xd8cfb4), cuff = 0.6 }) {
+function limbs({ loft, block, tint, on }, { skin, sleeve = skin, trouser = skin, boot = skin, arm = 1, fore = arm, left = 1, right = 1, leg = 1, claw = 0, nail = tint(0xd8cfb4), cuff = 0.6, legs = true }) {
+  const only = list => (legs ? list : []);
   for (const [bone, half, k] of [[L_ARM, .168, left], [R_ARM, .15, right]]) { const a = arm * k; on(bone); loft(sleeve, [[-half - .03, .036 * a, .038 * a], [-half * .4, .05 * a, .052 * a], [half * .5, .06 * a, .062 * a], [half + .045, .052 * a, .056 * a], [half + .08, .02 * a, .024 * a]], { sides: 9 }); }
   for (const [bone, half, k] of [[L_FORE, .195, left], [R_FORE, .17, right]]) {
     const a = fore * k; on(bone);
@@ -1505,12 +1507,12 @@ function limbs({ loft, block, tint, on }, { skin, sleeve = skin, trouser = skin,
     block(skin, .066 * a, .085 * a, .034 * a, 0, -half - .03, 0, { r: .012 });
     for (let i = 0; i < 4; i++) block(claw ? nail : skin, .013 * a, .06 * a + claw, .014 * a, (i - 1.5) * .018 * a, -half - .06 * a - .03 - claw / 2, (i % 2) * -.012, { r: .004, taper: 1.3 });
   }
-  for (const bone of [L_THIGH, R_THIGH]) { on(bone); loft(trouser, [[-.24, .056 * leg, .06 * leg], [-.1, .068 * leg, .074 * leg], [.1, .082 * leg, .09 * leg], [.22, .088 * leg, .096 * leg], [.27, .05 * leg, .06 * leg]], { sides: 10 }); }
-  for (const bone of [L_SHIN, R_SHIN]) {
+  for (const bone of only([L_THIGH, R_THIGH])) { on(bone); loft(trouser, [[-.24, .056 * leg, .06 * leg], [-.1, .068 * leg, .074 * leg], [.1, .082 * leg, .09 * leg], [.22, .088 * leg, .096 * leg], [.27, .05 * leg, .06 * leg]], { sides: 10 }); }
+  for (const bone of only([L_SHIN, R_SHIN])) {
     on(bone); loft(skin, [[-.2, .034 * leg, .038 * leg], [-.05, .044 * leg, .05 * leg], [.1, .054 * leg, .062 * leg], [.22, .05 * leg, .054 * leg]], { sides: 9 });
     loft(trouser, [[.215 - .43 * cuff, .056 * leg, .06 * leg], [.1, .064 * leg, .07 * leg], [.25, .056 * leg, .062 * leg]], { sides: 9 });
   }
-  for (const bone of [L_FOOT, R_FOOT]) { on(bone); block(boot, .088 * leg, .075, .23 * leg, 0, -.03, -.05, { r: .022, taper: .85 }); }
+  for (const bone of only([L_FOOT, R_FOOT])) { on(bone); block(boot, .088 * leg, .075, .23 * leg, 0, -.03, -.05, { r: .022, taper: .85 }); }
 }
 // A skull with room for each one's own face.
 function deadHead({ loft, block, both, tint, on }, { skin, eye, jaw = 0, wide = 1, sunken = tint(0x1c1210), neck = 1 }) {
@@ -1652,6 +1654,59 @@ const SHAPES = {
     on(HEAD); loft(hide, [[-.1, .14, .14, .06, TORSO, .5], [.0, .12, .13, .0], [.08, .11, .12, -.02], [.16, .08, .09, -.01], [.2, .03, .04, 0]], { sides: 11 }); // hardly any head at all
     loft(tint(0xf2f2c0), [[.03, .03, .02, -.125], [.055, .055, .03, -.13], [.095, .055, .03, -.13], [.12, .03, .02, -.125]], { sides: 11 }); block(ooze, .05, .05, .02, 0, .075, -.158, { r: .014 }); block(maw, .012, .04, .012, 0, .075, -.17, { r: .004 }); block(hide, .13, .03, .06, 0, .13, -.12, { r: .012, turn: [.3, 0, .1] });
     both(s => block(wart, .03, .16, .03, s * .08, .2, .0, { r: .008, taper: .3, turn: [-.2, 0, s * -.8] }));
+  },
+  // Crawler: only the top half is left, dragging its spine behind it.
+  crawler(k) {
+    const { loft, block, both, tint, on } = k, skin = tint(0x7f8f70), raw = tint(0x7d1812), bone = tint(0xd8cca6), rag = tint(0x4a5a68);
+    on(TORSO); loft(rag, [[-.1, .13, .09, 0, HIPS, .3], [.05, .15, .1], [.19, .18, .11], [.27, .15, .09], [.31, .07, .07]], { sides: 11 });
+    loft(raw, [[-.26, .06, .05, 0, HIPS, .8], [-.18, .11, .08, 0, HIPS, .5], [-.08, .125, .088, 0, HIPS, .3]], { sides: 10 });
+    for (let i = 0; i < 4; i++) both(s => block(bone, .1, .016, .03, s * .07, -.1 + i * .045, .085, { r: .006, turn: [0, 0, s * .25] }));
+    both(s => loft(rag, [[.13, .03, .03], [.17, .065, .065], [.25, .07, .07], [.29, .04, .04]], { sides: 8, x: s * .19 }));
+    on(HIPS); for (let i = 0; i < 9; i++) block(bone, .05 - i * .003, .035, .055 - i * .003, Math.sin(i * .8) * .03, -.26 - i * .052, .02, { r: .01 }); // bare spine
+    for (let i = 0; i < 4; i++) block(raw, .022, .2 + i * .04, .022, (i - 1.5) * .045, -.34, -.02, { r: .008, taper: 1.4, turn: [.1, 0, (i - 1.5) * .2] });
+    limbs(k, { skin, sleeve: skin, arm: 1.05, fore: 1.25, claw: .08, legs: false });
+    deadHead(k, { skin, eye: tint(0xff3020, 2.6), jaw: .05, neck: 1.1 });
+    on(HEAD); block(raw, .09, .05, .1, -.03, .255, .01, { r: .02 }); block(bone, .05, .02, .05, -.03, .28, .01, { r: .008 });
+  },
+  // Bloater: a walking gas balloon. Do not be near when it pops.
+  bloater(k) {
+    const { loft, block, both, tint, on } = k, skin = tint(0xb5ab62), stretch = tint(0xd8c87a), glow = tint(0xe0ff30, 2.2), vein = tint(0x7a3a52), short = tint(0x3a4a78);
+    on(TORSO); loft(skin, [[-.44, .18, .17, -.02, HIPS, 1], [-.34, .36, .35, -.04, HIPS, .7], [-.16, .47, .47, -.05, HIPS, .3], [.03, .46, .46, -.05], [.2, .35, .34, -.02], [.31, .2, .19], [.36, .1, .1]], { sides: 18 });
+    for (const [x, y, z, s] of [[.2, -.1, -.43, .1], [-.24, .04, -.4, .12], [.02, .14, -.42, .08], [.36, .05, -.25, .09], [-.4, -.16, -.12, .1], [.2, .05, .38, .13], [-.18, -.12, .4, .11]]) loft(glow, [[y - s, s * .3, s * .3, z], [y, s, s, z], [y + s, s * .3, s * .3, z]], { sides: 9, x });
+    for (let i = 0; i < 7; i++) block(vein, .016, .26, .02, -.24 + i * .08, -.07 + (i % 2) * .1, -.505 + Math.abs(i - 3) * .028, { r: .005, turn: [0, 0, (i - 3) * .22] });
+    block(stretch, .06, .06, .03, 0, -.13, -.52, { r: .02 });
+    on(HIPS); loft(short, [[-.42, .2, .18], [-.3, .33, .32, -.03], [-.24, .39, .38, -.04]], { sides: 14 });
+    limbs(k, { skin, trouser: short, arm: 1.25, fore: 1.15, leg: 1.35, cuff: .1 });
+    deadHead(k, { skin: stretch, eye: glow, wide: 1.3, neck: 1.8 });
+    on(HEAD); both(s => loft(stretch, [[.02, .03, .03, -.05], [.07, .06, .06, -.05], [.12, .03, .03, -.05]], { sides: 8, x: s * .08 }));
+  },
+  // Screamer: a pale bride whose mouth reaches her chest.
+  screamer(k) {
+    const { loft, block, both, tint, on } = k, skin = tint(0xd6cfd2), dress = Object.assign([1, 1, 1], { printed: true }), hair = tint(0x0d0b0f), maw = tint(0x3a0410), tooth = tint(0xefe6cc), throat = tint(0xff2a50, 2.2);
+    on(TORSO); loft(dress, [[-.3, .12, .1, 0, HIPS, 1], [-.12, .1, .08, 0, HIPS, .4], [.08, .135, .1], [.2, .155, .1], [.26, .12, .08], [.31, .05, .05]], { sides: 12 }); block(maw, .1, .14, .02, .01, .1, -.1, { r: .02, turn: [0, 0, .2] });
+    on(HIPS); loft(dress, [[-1, .3, .28, .06], [-.75, .24, .22, .03], [-.45, .17, .15], [-.2, .125, .105]], { sides: 16 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; block(dress, .1, .14 + (i * 5 % 4) * .04, .015, Math.cos(a) * .3, -1.02, .06 + Math.sin(a) * .28, { r: .005, taper: 1.4, turn: [0, 1.571 - a, 0] }); }
+    limbs(k, { skin, arm: .66, fore: .72, leg: .7, claw: .07 });
+    on(HEAD); loft(skin, [[-.13, .035, .035, .01, TORSO, .6], [.02, .038, .04, .01]], { sides: 8 }); loft(skin, [[.03, .045, .06, .0], [.1, .072, .09], [.17, .078, .098], [.24, .06, .075], [.275, .02, .03]], { sides: 12 });
+    loft(maw, [[-.13, .02, .02, -.075], [-.08, .05, .03, -.085], [.04, .056, .034, -.085], [.1, .025, .02, -.085]], { sides: 11 }); block(throat, .03, .09, .02, 0, -.02, -.112, { r: .01 });
+    for (let i = -3; i <= 3; i++) { block(tooth, .009, .032, .01, i * .013, .076 - Math.abs(i) * .007, -.112, { r: .002, taper: 2 }); block(tooth, .009, .032, .01, i * .012, -.1 + Math.abs(i) * .009, -.11, { r: .002, taper: .3 }); }
+    both(s => { block(hair, .042, .05, .02, s * .034, .155, -.09, { r: .012 }); block(tint(0xffffff, 2.4), .012, .012, .012, s * .034, .152, -.1, { r: .004 }); });
+    loft(hair, [[.13, .09, .1, .025], [.22, .088, .108, .014], [.28, .05, .07, .012], [.3, .02, .03, .012]], { sides: 12 });
+    for (let i = 0; i < 11; i++) { const a = -.35 + i / 10 * 3.84; block(hair, .045, .5 + (i % 3) * .08, .02, Math.cos(a) * .1, -.03 - (i % 3) * .04, .03 + Math.sin(a) * .09, { r: .008, taper: 1.3, turn: [0, 1.571 - a, 0] }); }
+  },
+  // Riot Zombie: police armour, helmet and a shield it never let go of.
+  riot(k) {
+    const { loft, block, both, tint, on } = k, navy = tint(0x222b38), plate = tint(0x12161c), skin = tint(0x7b8c74), grey = tint(0x59636e), white = tint(0xe6e9ec), glass = tint(0x7fa6bc), gore = tint(0x6a0f0c);
+    on(TORSO); loft(navy, [[-.33, .15, .11, 0, HIPS, 1], [-.18, .16, .115, 0, HIPS, .7], [0, .165, .12], [.18, .2, .125], [.27, .16, .1], [.32, .08, .08]], { sides: 12, square: 2.4 });
+    block(plate, .33, .36, .08, 0, .08, -.13, { r: .025, taper: .9 }); block(plate, .33, .36, .07, 0, .08, .13, { r: .025, taper: .9 }); block(white, .2, .045, .01, 0, .16, -.174, { r: .003 }); block(gore, .1, .13, .01, -.07, .02, -.174, { r: .004, turn: [0, 0, .5] });
+    both(s => loft(plate, [[.14, .07, .08], [.22, .1, .105], [.3, .06, .07]], { sides: 9, x: s * .22 }));
+    on(HIPS); loft(plate, [[-.24, .175, .13], [-.17, .175, .13]], { sides: 12 }); both(s => block(grey, .05, .1, .09, s * .18, -.23, 0, { r: .012 }));
+    limbs(k, { skin, sleeve: navy, trouser: navy, boot: plate, arm: 1.15, leg: 1.12, cuff: .75 });
+    for (const b of [L_SHIN, R_SHIN]) { on(b); block(plate, .1, .3, .05, 0, .04, -.055, { r: .02 }); }
+    deadHead(k, { skin, eye: tint(0xffc040, 2.4), jaw: .02 });
+    on(HEAD); loft(plate, [[.15, .105, .125, .014], [.2, .112, .132, .012], [.26, .09, .11, .01], [.3, .04, .05, .01]], { sides: 14 }); block(glass, .19, .07, .02, 0, .255, -.13, { r: .01, turn: [-.7, 0, 0] }); block(plate, .16, .14, .04, 0, .06, .1, { r: .015 });
+    on(R_FORE); block(plate, .032, .032, .62, 0, -.2, -.22, { r: .01 }); // baton
+    on(L_FORE); const at = [0, -.12, -.1]; block(grey, .5, .06, .92, at[0], at[1] - .1, at[2] + .02, { r: .02 }); block(glass, .34, .064, .2, at[0], at[1] - .102, at[2] - .26, { r: .01 }); block(white, .36, .066, .09, at[0], at[1] - .102, at[2] + .04, { r: .004 }); block(gore, .16, .068, .22, .1, at[1] - .102, at[2] + .22, { r: .01, turn: [0, .5, 0] });
   },
   // DEATH: the Reaper himself, rotting inside his own robe. No legs, no hurry.
   death(k) {
@@ -4154,7 +4209,7 @@ function tuneQuality(ms) {
 // next people take over bots. If the host leaves, the others regroup in the same match. Room codes make private games.
 // The host's browser runs bots, health and score; everyone else moves and aims on their own screen and reports hits.
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const PEER_PREFIX = 'teamdat-v4-', PUBLIC_ROOMS = 12, NEXT_MATCH = 10;
+const PEER_PREFIX = 'teamdat-v5-', PUBLIC_ROOMS = 12, NEXT_MATCH = 10;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const hostBody = new Bot('Echo', BLUE, 'standard');
 const squad = [...bots], bodies = [hostBody, ...squad], bodyNames = bodies.map(b => b.name), bodySkins = bodies.map(b => b.skin); // slots 0-4 blue, 5-9 red
@@ -4728,8 +4783,8 @@ function ending(winner) {
   return `${winner === BLUE ? 'Blue' : 'Red'} reached ${WIN_SCORE} first.`;
 }
 
-// ---------- TeamDat - DRIP: you and your squad against the dead, ten waves deep ----------
-const DRIP_WAVES = 10, SQUAD = 5, REVIVE = 10;
+// ---------- TeamDat - DRIP: you and your squad against the dead, 35 waves deep ----------
+const DRIP_WAVES = 35, SQUAD = 5, REVIVE = 10;
 const KINDS = { // speed in m/s, `wind` is how long an attack takes to land, `every` the pause after it
   walker: { name: 'Zombie', hp: 90, speed: 2.7, size: 1, girth: 1, dmg: 12, reach: 1.7, wind: 0.45, every: 0.9, xp: 25, voice: 'groan', lift: 1 },
   runner: { name: 'Runner', hp: 60, speed: 6.7, size: 0.98, girth: 0.9, dmg: 8, reach: 1.7, wind: 0.24, every: 0.5, xp: 35, voice: 'shriek', lift: 1.5 },
@@ -4738,6 +4793,10 @@ const KINDS = { // speed in m/s, `wind` is how long an attack takes to land, `ev
   abomination: { name: 'Mutated Brute', hp: 1100, speed: 3.1, size: 1.55, girth: 1.35, dmg: 38, reach: 3.2, wind: 0.75, every: 1.3, xp: 150, voice: 'howl', lift: 2.7 },
   red: { name: 'Red Rage', hp: 5500, speed: 4.3, size: 1.95, girth: 1.2, dmg: 40, reach: 3.8, wind: 0.65, every: 1, xp: 600, voice: 'roar', lift: 2.7, boss: 'Everything it touches burns' },
   green: { name: 'Green Rage', hp: 3000, speed: 2.8, size: 1.55, girth: 1.6, dmg: 26, reach: 3, wind: 0.6, every: 1, xp: 350, voice: 'croak', lift: 1.8, boss: 'Do not breathe near it' },
+  crawler: { name: 'Crawler', hp: 80, speed: 4.4, size: 1, girth: 1.3, dmg: 10, reach: 1.7, wind: 0.35, every: 0.8, xp: 35, voice: 'rattle', lift: -0.5, low: 2 },
+  bloater: { name: 'Bloater', hp: 260, speed: 3.2, size: 1.2, girth: 1.45, dmg: 42, reach: 2.6, wind: 0.8, every: 1, xp: 60, voice: 'gurgle', lift: 1.6 },
+  screamer: { name: 'Screamer', hp: 230, speed: 3.4, size: 1.08, girth: 0.9, dmg: 12, reach: 1.8, wind: 0.35, every: 0.8, xp: 80, voice: 'wail', lift: 1.8 },
+  riot: { name: 'Riot Zombie', hp: 300, speed: 2.9, size: 1.08, girth: 1.15, dmg: 20, reach: 2, wind: 0.5, every: 1, xp: 75, voice: 'groan', lift: 1.3 },
   death: { name: 'Death', hp: 8500, speed: 3.6, size: 1.8, girth: 1, dmg: 40, reach: 4.6, wind: 0.7, every: 1.1, xp: 1500, voice: 'reaper', lift: 1.5, boss: 'He has come for you himself' },
 };
 const KIND_IDS = Object.keys(KINDS), CITY = MAPS.indexOf(DRIP_CITY);
@@ -4749,9 +4808,13 @@ Object.assign(STANCE, {
   abomination: [[3, -.29, 1.5, 0], [6, .36, 1.5, 0], [4, -.44, 1.2, -.1], [5, -.38, .98, -.4], [7, .54, 1.2, .02], [8, .6, .86, -.06]],
   red: [[3, -.34, 1.52, 0], [6, .34, 1.52, 0], [4, -.55, 1.24, .02], [5, -.5, .92, -.2], [7, .55, 1.24, .02], [8, .5, .94, -.18]],
   green: [[3, -.36, 1.46, 0], [6, .36, 1.46, 0], [4, -.6, 1.18, -.06], [5, -.6, .82, -.22], [7, .6, 1.18, -.06], [8, .6, .84, -.2]],
+  crawler: [[4, -.31, 1.66, -.1], [5, -.29, 1.93, -.32], [7, .31, 1.66, -.1], [8, .29, 1.93, -.32]],
+  bloater: [[3, -.27, 1.46, 0], [6, .27, 1.46, 0], [4, -.55, 1.3, -.05], [5, -.62, 1.06, -.32], [7, .55, 1.3, -.05], [8, .62, 1.06, -.32]],
+  screamer: [[4, -.3, 1.16, -.1], [5, -.26, .92, -.38], [7, .3, 1.16, -.1], [8, .26, .92, -.38]],
+  riot: [[4, -.28, 1.16, -.2], [5, -.08, 1.14, -.52], [7, .34, 1.14, 0], [8, .36, .92, -.28]],
   death: [[4, -.38, 1.2, -.14], [5, -.34, 1.3, -.5], [7, .38, 1.16, -.06], [8, .32, 1.16, -.4], [15, .32, .76, -.42], [16, .32, 1.59, -.42]],
 });
-Object.assign(HUNCH, { walker: .16, runner: .52, brute: .16, mutant: .3, abomination: .24, red: .1, green: .24, death: .06 });
+Object.assign(HUNCH, { walker: .16, runner: .52, brute: .16, mutant: .3, abomination: .24, red: .1, green: .24, crawler: 1.2, bloater: -.06, screamer: .12, riot: .14, death: .06 });
 
 const squeal = (from, to, dur, rough, grit) => layers(dur + 0.05, 2.4, out => {
   const k = rand(0.92, 1.1);
@@ -4760,6 +4823,7 @@ const squeal = (from, to, dur, rough, grit) => layers(dur + 0.05, 2.4, out => {
   noise(out, { dur, vol: grit, from: from * 9, to: to * 6, high: 150, attack: 0.06, bend: 1.8 });
 });
 Object.assign(RECIPES, {
+  wail: [2, squeal(880, 1480, 1.6, 0.3, 0.3)], rattle: [3, squeal(230, 120, 0.8, 0.4, 0.8)],
   groan: [4, squeal(150, 82, 1.2, 0.12, 0.6)], shriek: [3, squeal(620, 980, 0.6, 0.3, 0.35)], bellow: [3, squeal(92, 48, 1.4, 0.18, 1)],
   gurgle: [3, layers(1, 2.2, out => { for (let i = 0; i < 16; i++) tone(out, { at: rand(0, 0.8), dur: rand(0.06, 0.16), vol: 0.7, from: rand(180, 420), to: rand(90, 160), buzz: 0.5, attack: 0.01 }); noise(out, { dur: 0.95, vol: 0.5, from: 1400, to: 500, high: 200, attack: 0.1, bend: 2 }); })],
   howl: [3, layers(1.5, 2.4, out => { for (const f of [74, 97, 211]) tone(out, { dur: 1.45, vol: 0.55, from: f * rand(1.2, 1.5), to: f, buzz: 1.2, attack: 0.12, wobble: 0.2, bend: 1.7, slide: 2 }); noise(out, { dur: 1.4, vol: 0.7, from: 1100, to: 300, high: 120, attack: 0.12, bend: 2 }); })],
@@ -4864,7 +4928,7 @@ class Horror {
   }
   rise(id, x, z) { // climbs out of the ground
     const K = KINDS[this.kind];
-    Object.assign(this, { id, alive: true, hp: K.hp, full: K.hp, protect: 0, kills: 0, deaths: 0, crouch: 0, pitch: 0, walk: rand(0, 6), yaw: rand(-3, 3), born: K.boss ? 1.6 : 1, act: null, cool: 0.5, special: rand(2, 5), swing: 0, spin: 0,
+    Object.assign(this, { id, alive: true, hp: K.hp, full: K.hp, protect: 0, kills: 0, deaths: 0, crouch: K.low || 0, pitch: 0, walk: rand(0, 6), yaw: rand(-3, 3), born: K.boss ? 1.6 : 1, hurry: 0, act: null, cool: 0.5, special: rand(2, 5), swing: 0, spin: 0,
       moan: rand(1, 7), vary: rand(0.88, 1.15), rage: false, thinkT: 0, goal: null, stuckT: 0, stuckAt: V(x, 0, z), onGround: true, last: '', lastHurt: -99 });
     this.trail.length = 0;
     this.pos.set(x, 0, z);
@@ -4884,6 +4948,7 @@ class Horror {
     if (ready && sees) switch (this.kind) {
       case 'runner': if (d > 3.5 && d < 8) return go('pounce', 0.28, rand(3, 5)); break;
       case 'mutant': if (d > 4.5 && d < 22) return go('spit', 0.6, rand(3, 5)); break;
+      case 'screamer': if (d < 18) return go('scream', 1.2, rand(8, 11)); break;
       case 'abomination': if (d > 5 && d < 26) return d < 14 && this.last !== 'charge' ? go('charge', 0.7, rand(4, 6)) : go('throw', 0.9, rand(3.5, 5)); break;
       case 'red': {
         const move = pick((d < 7 ? ['erupt', 'charge'] : ['charge', 'meteors', 'meteors']).filter(m => m !== this.last)) || 'erupt';
@@ -4899,7 +4964,7 @@ class Horror {
       }
     }
     if (this.cool > 0 || d > K.reach || up > 2.4 || !sees) return;
-    this.start(this.kind === 'death' ? 'sweep' : ['brute', 'abomination', 'red', 'green'].includes(this.kind) ? 'slam' : 'swipe', K.wind / (this.rage ? 1.3 : 1));
+    this.start(this.kind === 'death' ? 'sweep' : this.kind === 'bloater' ? 'burst' : ['brute', 'abomination', 'red', 'green'].includes(this.kind) ? 'slam' : 'swipe', K.wind / (this.rage ? 1.3 : 1));
   }
   // An attack lands.
   land(type, prey) {
@@ -4913,6 +4978,13 @@ class Horror {
       emit('slam', round(ax), round(az), K.reach, this.kind === 'red' ? 1 : 0);
       blast(ax, az, K.reach * 0.95, K.dmg, this);
       if (this.kind === 'red') zone(this, 'fire', ax, az, 1.8, 4);
+    }
+    if (type === 'burst') return damage(this, 1e6, this, false); // it goes off: see `fallen`
+    if (type === 'scream') { // everything around her goes wild, and faster ones answer the call
+      emit('say', this.id); emit('slam', round(x), round(z), 5, 0);
+      blast(x, z, 6, 10, this);
+      for (const h of horde) if (h !== this && dist2D(h.pos, this.pos) < 16) h.hurry = time + 7;
+      for (let i = 0; i < 2 && horde.length < hordeLimit() + 6; i++) wake('runner');
     }
     if (type === 'sweep') { this.spin = 1; blast(x, z, 4.7, K.dmg, this); }
     if (type === 'pounce' && prey) { this.leap(prey, 0.5); this.act = { type: 'flying', t: 0.9, dur: 0.9 }; }
@@ -4958,7 +5030,7 @@ class Horror {
     for (const a of actors) if (a.alive && !a.away) { const far = dist2D(a.pos, this.pos); if (far < d) { d = far; prey = a; } }
     this.cool -= dt; this.special -= dt;
     if ((this.moan -= dt) <= 0) { this.moan = K.boss ? rand(6, 11) : rand(6, 16); emit('say', this.id); }
-    let dx = 0, dz = 0, speed = K.speed * this.vary * (this.rage ? 1.4 : 1);
+    let dx = 0, dz = 0, speed = K.speed * this.vary * (this.rage ? 1.4 : 1) * (this.hurry > time ? 1.45 : 1);
     const { act } = this;
     if (act && act.type === 'flying') { // in the air: nothing to steer
       act.t -= dt;
@@ -5024,6 +5096,7 @@ class Horror {
     this.swing = Math.max(0, this.swing - dt);
     this.spin = Math.max(0, this.spin - dt * 2.6);
     this.mesh.position.set(this.pos.x, this.pos.y - Math.max(0, this.born) * 1.7 * this.size + (this.kind === 'death' ? 0.28 + Math.sin(time * 2 + this.id) * 0.1 : 0), this.pos.z);
+    if (K.low) { this.mesh.position.y -= .76; this.mesh.position.x += Math.sin(this.yaw) * .5; this.mesh.position.z += Math.cos(this.yaw) * .5; } // flat on the ground
     this.mesh.rotation.set(0, this.yaw + this.spin * 6.283, 0);
     if (dt && far > 35 && (frame + this.id) % 3) return; // far away, a few poses a second are enough
     const p = act ? 1 - act.t / act.dur : 0, lift = act ? (act.type === 'rush' ? 0.9 : act.type === 'flying' ? 1.3 : K.lift * Math.min(1, p * 1.5)) : this.swing > 0 ? K.lift * this.swing / 0.25 - 0.3 : Math.sin(this.walk * 0.5) * 0.08;
@@ -5035,25 +5108,33 @@ class Horror {
     if (this.kind === 'red') { puff(at, { map: TEX.glow, color: 0xff6a20, size: rand(0.4, this.rage ? 1.3 : 0.8), life: 0.45, opacity: 0.7, vel: V(0, 2, 0), additive: true }); if (Math.random() < 0.4) particle(at, SPARK, 0.02, 0.06, V(rand(-1, 1), rand(1, 4), rand(-1, 1)), 0.6, -1); }
     if (this.kind === 'green') puff(at, { color: 0x6fae2a, size: rand(0.8, 1.6), grow: 1.4, life: rand(0.8, 1.4), opacity: 0.32, vel: V(rand(-0.8, 0.8), 0.5, rand(-0.8, 0.8)) });
     if (this.kind === 'death') puff(at.setY(rand(0.1, 1)), { color: Math.random() < 0.2 ? 0x2ad8b0 : 0x0d0a14, size: rand(0.6, 1.3), grow: 1, life: rand(0.6, 1.1), opacity: 0.55, vel: V(rand(-0.6, 0.6), 0.2, rand(-0.6, 0.6)) });
+    if (this.kind === 'bloater') puff(at, { color: 0xc8d040, size: 0.7, grow: 1.2, life: 0.8, opacity: 0.25, vel: V(0, 0.6, 0) });
     if (this.kind === 'mutant' && Math.random() < 0.25) puff(at, { map: TEX.glow, color: 0xc060ff, size: 0.3, life: 0.4, opacity: 0.6, additive: true });
   }
 }
 
 // ----- waves -----
+// The squad gets stronger with every wave; a riot shield stops most of what hits it from the front.
+function force(target, attacker, head) {
+  if (!target.kind || attacker === target) return 1;
+  const guard = target.kind === 'riot' && !head && Math.abs(angleDiff(yawTo(attacker.pos.x - target.pos.x, attacker.pos.z - target.pos.z), target.yaw)) < 0.9;
+  return (1 + 0.04 * Math.max(0, drip.wave - 1)) * (guard ? 0.25 : 1);
+}
 const hordeLimit = () => (touchMode ? 15 : 24);
 const people = () => slots.filter(a => (a === player || a.remote)).length;
 function waveList(w) {
   const list = [], more = 0.8 + 0.2 * people(), add = (kind, n) => { for (let i = 0; i < Math.round(n); i++) list.push(kind); };
-  add('walker', (7 + w * 2.6) * more);
-  if (w > 1) add('runner', (1 + w * 1.3) * more);
-  if (w > 2) add('brute', (w - 1) / 2);
-  if (w > 3) add('mutant', (w - 1) * 0.9 * more);
-  if (w > 5) add('abomination', (w - 4) / 2);
+  const s = Math.min(w, 10) + Math.max(0, w - 10) * 0.3; // grows quickly at first, then slowly
+  add('walker', (7 + s * 1.5) * more);
+  if (w > 1) add('runner', s * 0.9 * more);
+  if (w > 2) { add('crawler', s * 0.5 * more); add('brute', s * 0.3); }
+  if (w > 3) { add('bloater', s * 0.3); add('mutant', s * 0.5 * more); }
+  if (w > 5) add('riot', s * 0.35 * more);
+  if (w > 6) add('screamer', s * 0.15);
+  if (w > 7) add('abomination', s * 0.25);
   list.sort(() => Math.random() - 0.5);
-  if (w === 7 || w === 9) list.splice(4, 0, 'green');
-  if (w === 8) list.splice(3, 0, 'green', 'green');
-  if (w === 5) list.unshift('red');
-  if (w === 10) { list.splice(6, 0, 'green'); list.unshift('death'); }
+  const big = { 5: ['red'], 7: ['green'], 10: ['green', 'green'], 13: ['green'], 15: ['red', 'green'], 18: ['green', 'green'], 20: ['death'], 23: ['red'], 25: ['red', 'green', 'green'], 28: ['red', 'green'], 30: ['red', 'red', 'green'], 33: ['green', 'green', 'green'], 35: ['death', 'red', 'green'] }[w] || [];
+  big.forEach((kind, i) => list.splice(i * 9, 0, kind)); // one after another, not all at once
   return list;
 }
 function graveSpot() { // out of sight and not too far
@@ -5078,7 +5159,7 @@ function wake(kind, spot = graveSpot()) {
   return z;
 }
 function meet(kind) { announce(KINDS[kind].name, KINDS[kind].boss); play(KINDS[kind].voice, 0.8, { echo: 0.5 }); }
-function announceWave(w) { announce(`Wave ${w} of ${DRIP_WAVES}`, w === 5 || w === 10 ? 'Something big is coming' : pick(['They are coming', 'Stay together', 'Watch your back', 'Aim for the head'])); play('toll', 0.6, { echo: 0.5, pitch: 0 }); }
+function announceWave(w) { announce(`Wave ${w} of ${DRIP_WAVES}`, w % 5 === 0 ? 'Something big is coming' : pick(['They are coming', 'Stay together', 'Watch your back', 'Aim for the head'])); play('toll', 0.6, { echo: 0.5, pitch: 0 }); }
 function startWave(w) { drip.wave = w; drip.queue = waveList(w); drip.spawnT = 0; announceWave(w); }
 function retire(z) { z.alive = false; z.mesh.visible = false; (resting[z.kind] ||= []).push(z); }
 function clearDrip() {
@@ -5121,6 +5202,7 @@ function dripGoal(bot) { // bots stay with the people and look for trouble aroun
 function fallen(target) { // what a death means here
   if (!target.kind) return squadUp().length ? -1 : RED;
   drip.kills++;
+  if (target.kind === 'bloater') { const { x, z } = target.pos; emit('slam', round(x), round(z), 4.5, 1); zone(target, 'acid', x, z, 3, 5); blast(x, z, 4.5, KINDS.bloater.dmg, target); return -1; }
   if (target.kind === 'green') { zone(target, 'gas', target.pos.x, target.pos.z, 5, 7); emit('slam', round(target.pos.x), round(target.pos.z), 4, 0); }
   return -1;
 }
@@ -5132,8 +5214,8 @@ function tickWaves(dt) {
   if (drip.rest > 0) { if ((drip.rest -= dt) <= 0) startWave(drip.wave + 1); }
   else if (!drip.queue.length && !horde.length) {
     if (drip.wave >= DRIP_WAVES) return endMatch(BLUE);
-    drip.rest = 9;
-    announce(`Wave ${drip.wave} cleared`, 'Catch your breath');
+    drip.rest = 7;
+    announce(`Wave ${drip.wave} cleared`, `Your squad hits harder: +${Math.round(drip.wave * 4)}% damage`);
     for (const a of slots) { if (a.away) continue; if (a.alive) a.hp = maxHp(a); else a.respawn = Math.min(a.respawn, 0.5); }
   } else if (drip.queue.length && horde.length < hordeLimit() && (drip.spawnT -= dt) <= 0) { drip.spawnT = Math.max(0.25, 0.9 - drip.wave * 0.06); wake(drip.queue.shift()); }
   drip.pending = drip.queue.length;
@@ -5236,7 +5318,7 @@ function dripSnapshot(m, link) {
     }
     seen.add(id);
     it.hp = num(hp, 0, 100) / 100 * it.full;
-    addTrail(it, link, num(m.n, 0, 1e12), ...at, num(yaw, -1e5, 1e5), 0, 0);
+    addTrail(it, link, num(m.n, 0, 1e12), ...at, num(yaw, -1e5, 1e5), KINDS[kind].low || 0, 0);
   }
   for (let i = horde.length - 1; i >= 0; i--) if (!seen.has(horde[i].id)) retire(horde.splice(i, 1)[0]);
 }
