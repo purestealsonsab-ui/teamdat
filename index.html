@@ -166,6 +166,9 @@
   .keys div { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 8px; background: var(--tile); font-size: 12px; color: var(--muted); }
   footer { display: flex; gap: 22px; padding: 10px 40px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: rgba(0,0,0,.35); }
   nav #drip { background: #12210e; color: #7dff4a; border: 1px solid #3f8f22; border-right: 8px solid #7dff4a; font-weight: 700; } .dripping nav #drip { background: var(--tile); color: var(--ink); border-color: transparent; }
+  #cine { display: none; position: fixed; inset: 0; z-index: 8; pointer-events: none; border: solid #000; border-width: 11vh 0; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3vh; text-align: center; text-shadow: 0 3px 14px #000; }
+  .cinema #cine { display: flex; } .cinema #hud, .cinema #touch, .cinema #restart { visibility: hidden; }
+  #cine b { font-size: clamp(34px, 8vw, 92px); line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: #b8ff7a; } #cine span { font-size: clamp(15px, 2.2vw, 24px); letter-spacing: .12em; }
   #bossbar { display: none; position: absolute; top: 84px; left: 50%; width: min(520px, 60vw); transform: translateX(-50%); text-align: center; text-shadow: 0 2px 6px #000; }
   #bossbar b { font-size: 22px; letter-spacing: .06em; text-transform: uppercase; } #bossbar i { display: block; height: 12px; background: #000a; border: 1px solid #fff3; } #bossbar em { display: block; height: 100%; }
   .dripping #toast { margin-top: 62px; } .touch #bossbar { top: calc(56px + env(safe-area-inset-top, 0px)); width: 40vw; } .touch #bossbar b { font-size: 14px; } .touch #bossbar i { height: 7px; }
@@ -281,6 +284,7 @@
     <div class="slots"><span id="slot0"><kbd>1</kbd><em id="slotname0"></em></span><span id="slot1"><kbd>2</kbd><em id="slotname1"></em></span></div>
   </div>
 </div>
+<div id="cine"><b id="cine-title"></b><span id="cine-text"></span></div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
   <button data-btn="aim" tabindex="-1">Aim</button><button data-btn="swap" tabindex="-1">Swap</button><button data-btn="fire" tabindex="-1">Fire</button>
@@ -929,7 +933,7 @@ function lineOfSight(a, b) {
 }
 function rayActor(o, d, a) {
   const p = a.pos, k = sizeOf(a), drop = 0.5 * a.crouch, reach = 0.058 * k * k, w = 0.36 * k * (a.girth || 1);
-  const toHead = V(p.x, p.y + 1.65 * k - drop, p.z).sub(o);
+  const toHead = V(p.x - Math.sin(a.yaw) * (a.fwd || 0), p.y + 1.65 * k - drop, p.z - Math.cos(a.yaw) * (a.fwd || 0)).sub(o);
   const along = toHead.dot(d), miss2 = toHead.lengthSq() - along * along;
   const head = along > 0 && miss2 < reach ? along - Math.sqrt(reach - miss2) : Infinity;
   const body = rayBox(o, d, p.x - w, p.y, p.z - w, p.x + w, p.y + 1.43 * k - drop, p.z + w);
@@ -1424,7 +1428,7 @@ function resetActor(a) {
 }
 function damage(target, amount, attacker, head) {
   if (!target.alive || target.away || target.protect > 0 || over || net.role === 'client') return; // the host decides damage
-  target.hp -= amount * force(target, attacker, head);
+  target.hp -= soak(target, amount * force(target, attacker, head));
   target.lastHurt = time;
   if (target === player) hurtPlayer(attacker);
   else if (target.remote) net.hurt(target, attacker);
@@ -1450,6 +1454,7 @@ function showKill(attacker, target, head) {
   if (target.kind) for (let i = 0; i < 3; i++) blood(V(target.pos.x, target.pos.y + rand(0.8, 1.5) * target.size, target.pos.z), V(rand(-1, 1), 1, rand(-1, 1)));
   if (attacker === player) { sfx.kill(); showElimination(target, head, scoreKill(target, head)); }
   if (target === player) { save.stats.deaths++; persist(); }
+  if (target.kind === 'kaiju') { target.dying = true; return startCine('fall'); }
   const corpse = spawnCorpse(target, attacker, head);
   if (target === player) Object.assign(player, { killer: attacker.name, corpse, orbit: 0 });
   else target.mesh.visible = target.tag.visible = false;
@@ -1493,9 +1498,10 @@ Object.assign(LOOKS, {
   walker: { suit: 0xb9b4a0, pattern: ['weave', '#b3ad98', '#8b2a22'] }, runner: { suit: 0x8a4a24, pattern: ['tape', '#8a4a24', '#d9c9a0'] },
   brute: { suit: 0x8d9a78 }, mutant: { suit: 0x6d5a80 }, abomination: { suit: 0x9a86a0 }, red: { suit: 0xa01712, shine: 0x662018 }, green: { suit: 0x4f7a2a, shine: 0x3a5a20 },
   crawler: { suit: 0x7d8a70 }, bloater: { suit: 0xb0a860, shine: 0x55552a }, screamer: { suit: 0xc9c4cc, pattern: ['lines', '#c4bfc8', '#6b1a1a'] }, riot: { suit: 0x20262e, shine: 0x445566 },
+  kaiju: { suit: 0x26303a, shine: 0x4a6a5a },
   death: { suit: 0x15131a, pattern: ['lines', '#1b1822', '#0b0a0f'] },
 });
-for (const id of ['walker', 'runner', 'brute', 'mutant', 'abomination', 'red', 'green', 'death', 'crawler', 'bloater', 'screamer', 'riot']) Object.assign(LOOKS[id], { name: id, zombie: true, horror: true, gear: 0x33302c, dark: 0x1c1a19, eyes: 0xffffff });
+for (const id of ['walker', 'runner', 'brute', 'mutant', 'abomination', 'red', 'green', 'death', 'crawler', 'bloater', 'screamer', 'riot', 'kaiju']) Object.assign(LOOKS[id], { name: id, zombie: true, horror: true, gear: 0x33302c, dark: 0x1c1a19, eyes: 0xffffff });
 
 // Arms and legs shared by most of them; the numbers make them thin, thick or clawed.
 function limbs({ loft, block, tint, on }, { skin, sleeve = skin, trouser = skin, boot = skin, arm = 1, fore = arm, left = 1, right = 1, leg = 1, claw = 0, nail = tint(0xd8cfb4), cuff = 0.6, legs = true }) {
@@ -1707,6 +1713,35 @@ const SHAPES = {
     on(HEAD); loft(plate, [[.15, .105, .125, .014], [.2, .112, .132, .012], [.26, .09, .11, .01], [.3, .04, .05, .01]], { sides: 14 }); block(glass, .19, .07, .02, 0, .255, -.13, { r: .01, turn: [-.7, 0, 0] }); block(plate, .16, .14, .04, 0, .06, .1, { r: .015 });
     on(R_FORE); block(plate, .032, .032, .62, 0, -.2, -.22, { r: .01 }); // baton
     on(L_FORE); const at = [0, -.12, -.1]; block(grey, .5, .06, .92, at[0], at[1] - .1, at[2] + .02, { r: .02 }); block(glass, .34, .064, .2, at[0], at[1] - .102, at[2] - .26, { r: .01 }); block(white, .36, .066, .09, at[0], at[1] - .102, at[2] + .04, { r: .004 }); block(gore, .16, .068, .22, .1, at[1] - .102, at[2] + .22, { r: .01, turn: [0, .5, 0] });
+  },
+  // The kaiju: four eyes, split tusks, scythe claws and a back full of glowing crystal.
+  kaiju(k) {
+    const { loft, block, both, tint, on } = k, hide = tint(0x2b3742), plate = tint(0x171e26), belly = tint(0x66705c), glow = tint(0x8dff3a, 2.4), tooth = tint(0xe8dfb8), maw = tint(0x4a0a1e), scar = tint(0x7a3a30);
+    on(TORSO); loft(hide, [[-.42, .23, .2, .02, HIPS, 1], [-.28, .29, .26, 0, HIPS, .8], [-.1, .3, .27, -.01, HIPS, .3], [.08, .32, .26], [.22, .33, .23, .01], [.33, .22, .19, .0], [.42, .13, .14, -.01]], { sides: 18, square: 2.2 });
+    for (let i = 0; i < 7; i++) block(belly, .34 - Math.abs(i - 3) * .03, .075, .07, 0, -.33 + i * .085, -.235 + Math.abs(i - 2.5) * .012, { r: .025 }); // belly scutes
+    block(glow, .1, .02, .02, 0, .12, -.285, { r: .006 }); both(s => { block(glow, .015, .2, .02, s * .1, .16, -.262, { r: .005, turn: [0, 0, s * -.5] }); block(glow, .012, .16, .02, s * .2, -.05, -.225, { r: .004, turn: [0, 0, s * .4] }); });
+    both(s => { loft(plate, [[.13, .1, .13], [.25, .15, .17], [.36, .11, .12]], { sides: 8, x: s * .29 }); for (let i = 0; i < 3; i++) block(tooth, .055, .24 - i * .05, .055, s * (.27 + i * .07), .4 - i * .07, .04, { r: .012, taper: .1, turn: [.35, 0, s * -(.25 + i * .4)] }); });
+    for (let i = 0; i < 8; i++) { const y = -.36 + i * .1, big = 1 - Math.abs(i - 5) * .13; for (const s of [-1, 0, 1]) block(s ? plate : glow, .07 * big, (s ? .24 : .36) * big, .09 * big, s * .11, y + .06, .24 + (s ? .02 : .08), { r: .014, taper: .08, turn: [.95, 0, s * -.35] }); }
+    for (const [x, y, z, a] of [[.15, .0, -.245, .5], [-.17, -.2, -.24, -.6], [-.2, .2, -.22, .3]]) block(scar, .02, .17, .02, x, y, z, { r: .006, turn: [0, 0, a] });
+    on(HIPS); loft(hide, [[-.46, .2, .18, .02], [-.34, .29, .25, .03], [-.2, .29, .25, .02]], { sides: 16 }); loft(plate, [[-.38, .18, .18, .16], [-.22, .21, .2, .16]], { sides: 12 });
+    limbs(k, { skin: hide, trouser: hide, boot: plate, arm: 1.9, fore: 1.9, leg: 2.05, claw: .17, nail: tooth, cuff: .15 });
+    for (const b of [L_THIGH, R_THIGH]) { on(b); block(plate, .16, .26, .06, 0, .03, -.17, { r: .03, taper: .8 }); }
+    for (const b of [L_FORE, R_FORE]) { on(b); for (let i = 0; i < 4; i++) block(tooth, .03, .13 - i * .015, .03, 0, .1 - i * .07, .08, { r: .006, taper: .12, turn: [2, 0, 0] }); block(glow, .014, .2, .02, 0, 0, -.085, { r: .004 }); }
+    for (const b of [L_FOOT, R_FOOT]) { on(b); block(hide, .27, .1, .32, 0, -.015, -.05, { r: .035, taper: .8 }); for (let i = -1; i <= 1; i++) block(tooth, .05, .05, .12, i * .085, -.04, -.24, { r: .015 }); }
+    on(HEAD); loft(hide, [[-.2, .15, .16, .03, TORSO, .7], [-.08, .14, .15, .01, TORSO, .2], [.02, .125, .14], [.13, .13, .15], [.22, .1, .13, .01], [.27, .04, .06, .02]], { sides: 14 });
+    block(hide, .19, .1, .27, 0, .12, -.2, { r: .035, taper: .78 }); block(plate, .1, .03, .24, 0, .178, -.19, { r: .012 }); // snout
+    block(maw, .14, .1, .22, 0, .045, -.16, { r: .02 }); block(hide, .17, .055, .25, 0, -.055, -.155, { r: .022, turn: [-.3, 0, 0] }); block(glow, .07, .05, .06, 0, .03, -.13, { r: .02 }); block(scar, .06, .02, .18, 0, -.01, -.2, { r: .008, turn: [-.2, 0, 0] });
+    for (let i = 0; i < 6; i++) both(s => { const z = -.1 - i * .042; block(tooth, .018, .055 + (i % 2) * .025, .02, s * (.083 - i * .003), .055, z, { r: .004, taper: 6 }); block(tooth, .016, .05 + (i % 3) * .015, .018, s * .073, -.02 - i * .012 + .0, z + .01, { r: .004, taper: .15 }); });
+    for (let i = -2; i <= 2; i++) block(tooth, .018, .07, .018, i * .03, .05, -.325, { r: .004, taper: 5 });
+    both(s => {
+      block(plate, .06, .045, .12, s * .085, .2, -.1, { r: .014, turn: [.25, 0, s * -.4] }); // brow
+      block(glow, .025, .026, .045, s * .1, .155, -.13, { r: .008, turn: [0, 0, s * .3] }); block(glow, .018, .018, .03, s * .1, .165, -.2, { r: .006 });
+      block(tooth, .04, .22, .04, s * .13, -.02, -.2, { r: .01, taper: .15, turn: [-1.25, 0, s * -.35] }); // tusks
+      block(tooth, .06, .16, .06, s * .12, .27, .03, { r: .015, taper: .7, turn: [.7, 0, s * -.7] }); block(tooth, .042, .2, .042, s * .19, .35, .14, { r: .012, taper: .1, turn: [1.1, 0, s * -.15] }); // horns
+    });
+    on(RIFLE); const bend = y => (y > .3 ? (y - .3) ** 2 * -.22 : 0); // the tail
+    loft(hide, [[-.62, .16, .16], [-.4, .22, .21], [-.1, .19, .18], [.25, .15, .14, bend(.25)], [.6, .11, .1, bend(.6)], [.95, .075, .07, bend(.95)], [1.3, .04, .04, bend(1.3)], [1.5, .01, .01, bend(1.5)]], { sides: 12 });
+    for (let i = 0; i < 9; i++) { const y = -.25 + i * .18; block(i % 2 ? plate : glow, .06, .2 - i * .015, .07, 0, y, .2 - i * .017 + bend(y), { r: .012, taper: .1, turn: [1, 0, 0] }); }
   },
   // DEATH: the Reaper himself, rotting inside his own robe. No legs, no hurry.
   death(k) {
@@ -2219,6 +2254,7 @@ class Bot {
   canSee(a) {
     if (dist2D(this.pos, a.pos) > 60) return false;
     const eye = this.eye(), drop = 0.5 * a.crouch;
+    if (a.fwd && lineOfSight(eye, V(a.pos.x, 15, a.pos.z))) return true;
     return lineOfSight(eye, V(a.pos.x, a.pos.y + 1.65 - drop, a.pos.z)) ||
            lineOfSight(eye, V(a.pos.x, a.pos.y + 1.1 - drop, a.pos.z));
   }
@@ -4209,7 +4245,7 @@ function tuneQuality(ms) {
 // next people take over bots. If the host leaves, the others regroup in the same match. Room codes make private games.
 // The host's browser runs bots, health and score; everyone else moves and aims on their own screen and reports hits.
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const PEER_PREFIX = 'teamdat-v5-', PUBLIC_ROOMS = 12, NEXT_MATCH = 10;
+const PEER_PREFIX = 'teamdat-v6-', PUBLIC_ROOMS = 12, NEXT_MATCH = 10;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const hostBody = new Bot('Echo', BLUE, 'standard');
 const squad = [...bots], bodies = [hostBody, ...squad], bodyNames = bodies.map(b => b.name), bodySkins = bodies.map(b => b.skin); // slots 0-4 blue, 5-9 red
@@ -4797,6 +4833,7 @@ const KINDS = { // speed in m/s, `wind` is how long an attack takes to land, `ev
   bloater: { name: 'Bloater', hp: 260, speed: 3.2, size: 1.2, girth: 1.45, dmg: 42, reach: 2.6, wind: 0.8, every: 1, xp: 60, voice: 'gurgle', lift: 1.6 },
   screamer: { name: 'Screamer', hp: 230, speed: 3.4, size: 1.08, girth: 0.9, dmg: 12, reach: 1.8, wind: 0.35, every: 0.8, xp: 80, voice: 'wail', lift: 1.8 },
   riot: { name: 'Riot Zombie', hp: 300, speed: 2.9, size: 1.08, girth: 1.15, dmg: 20, reach: 2, wind: 0.5, every: 1, xp: 75, voice: 'groan', lift: 1.3 },
+  kaiju: { name: 'The Kaiju', hp: 90000, speed: 5, size: 13, girth: 0.95, dmg: 50, reach: 10, wind: 1.6, every: 2, xp: 5000, voice: 'kaijuroar', lift: 1.7, boss: 'It is awake' },
   death: { name: 'Death', hp: 8500, speed: 3.6, size: 1.8, girth: 1, dmg: 40, reach: 4.6, wind: 0.7, every: 1.1, xp: 1500, voice: 'reaper', lift: 1.5, boss: 'He has come for you himself' },
 };
 const KIND_IDS = Object.keys(KINDS), CITY = MAPS.indexOf(DRIP_CITY);
@@ -4812,9 +4849,10 @@ Object.assign(STANCE, {
   bloater: [[3, -.27, 1.46, 0], [6, .27, 1.46, 0], [4, -.55, 1.3, -.05], [5, -.62, 1.06, -.32], [7, .55, 1.3, -.05], [8, .62, 1.06, -.32]],
   screamer: [[4, -.3, 1.16, -.1], [5, -.26, .92, -.38], [7, .3, 1.16, -.1], [8, .26, .92, -.38]],
   riot: [[4, -.28, 1.16, -.2], [5, -.08, 1.14, -.52], [7, .34, 1.14, 0], [8, .36, .92, -.28]],
+  kaiju: [[3, -.31, 1.44, 0], [6, .31, 1.44, 0], [4, -.5, 1.18, -.12], [5, -.44, .98, -.44], [7, .5, 1.18, -.12], [8, .44, .98, -.44], [9, -.19, .92, .03], [11, -.27, .07, 0], [12, .19, .92, .03], [14, .27, .07, 0], [15, 0, .95, .15], [16, 0, .5, .85]],
   death: [[4, -.38, 1.2, -.14], [5, -.34, 1.3, -.5], [7, .38, 1.16, -.06], [8, .32, 1.16, -.4], [15, .32, .76, -.42], [16, .32, 1.59, -.42]],
 });
-Object.assign(HUNCH, { walker: .16, runner: .52, brute: .16, mutant: .3, abomination: .24, red: .1, green: .24, crawler: 1.2, bloater: -.06, screamer: .12, riot: .14, death: .06 });
+Object.assign(HUNCH, { walker: .16, runner: .52, brute: .16, mutant: .3, abomination: .24, red: .1, green: .24, crawler: 1.2, bloater: -.06, screamer: .12, riot: .14, kaiju: .3, death: .06 });
 
 const squeal = (from, to, dur, rough, grit) => layers(dur + 0.05, 2.4, out => {
   const k = rand(0.92, 1.1);
@@ -4823,6 +4861,7 @@ const squeal = (from, to, dur, rough, grit) => layers(dur + 0.05, 2.4, out => {
   noise(out, { dur, vol: grit, from: from * 9, to: to * 6, high: 150, attack: 0.06, bend: 1.8 });
 });
 Object.assign(RECIPES, {
+  kaijuroar: [2, layers(4.4, 3.6, out => { for (const [f, v] of [[36, 1], [54.5, 0.9], [81, 0.7], [163, 0.5]]) tone(out, { dur: 4.2, vol: v * 0.7, from: f * 2.1, to: f, buzz: 1.7, attack: 0.25, wobble: 0.2, bend: 1.1, slide: 1.3 }); for (const f of [420, 566, 913]) tone(out, { at: 0.12, dur: 2.9, vol: 0.32, from: f * 1.9, to: f * 0.7, buzz: 1.1, attack: 0.2, wobble: 0.13, bend: 1.4, slide: 1.8 }); noise(out, { dur: 4.2, vol: 1.7, from: 3000, to: 260, high: 60, attack: 0.25, bend: 1.3 }); })],
   wail: [2, squeal(880, 1480, 1.6, 0.3, 0.3)], rattle: [3, squeal(230, 120, 0.8, 0.4, 0.8)],
   groan: [4, squeal(150, 82, 1.2, 0.12, 0.6)], shriek: [3, squeal(620, 980, 0.6, 0.3, 0.35)], bellow: [3, squeal(92, 48, 1.4, 0.18, 1)],
   gurgle: [3, layers(1, 2.2, out => { for (let i = 0; i < 16; i++) tone(out, { at: rand(0, 0.8), dur: rand(0.06, 0.16), vol: 0.7, from: rand(180, 420), to: rand(90, 160), buzz: 0.5, attack: 0.01 }); noise(out, { dur: 0.95, vol: 0.5, from: 1400, to: 500, high: 200, attack: 0.1, bend: 2 }); })],
@@ -4838,7 +4877,8 @@ Object.assign(RECIPES, {
 });
 
 const horde = [], resting = {}, globs = [], zones = [];
-const newDrip = () => ({ wave: 0, rest: 7, queue: [], pending: 0, kills: 0, spawnT: 0, id: 1000, left: 0, flowT: 0, fireT: 0 });
+const START = clamp(parseInt(new URLSearchParams(globalThis.location?.search || '').get('wave')) || 1, 1, DRIP_WAVES) - 1; // index.html?wave=35 begins there, with bots
+const newDrip = () => ({ wave: START, rest: 7, queue: [], pending: 0, kills: 0, spawnT: 0, id: 1000, left: 0, flowT: 0, fireT: 0 });
 let drip = newDrip();
 const fighters = () => (horde.length ? actors.concat(horde) : actors);
 const squadUp = () => slots.filter(a => a.alive && !a.away);
@@ -4846,6 +4886,7 @@ const reviveTime = () => (rules === 'drip' ? REVIVE : 4);
 const globMesh = batch(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333333 }), 90);
 const zoneMesh = batch(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), glowing(0xffffff, 1), 60);
 const GLOBS = { // what flies through the air
+  boulder: { r: 1.3, dmg: 44, color: 0x5e5852, fall: 14 },
   acid: { r: 0.16, dmg: 12, color: 0xa8ff2e, fall: 14 }, rock: { r: 0.42, dmg: 34, color: 0x6e6862, fall: 14 }, fire: { r: 0.5, dmg: 30, color: 0xff7a20, fall: 6 },
   bile: { r: 0.2, dmg: 9, color: 0x6fd820, fall: 14 }, soul: { r: 0.22, dmg: 15, color: 0x5affdc, fall: 0 },
 };
@@ -4856,6 +4897,9 @@ for (const table of [GLOBS, ZONES]) for (const each of Object.values(table)) { i
 function emit(...e) { const it = showEvent(e); net.broadcast({ t: 'ev', e }); return it; }
 function showEvent([what, ...v]) {
   const n = (i, lo = -200, hi = 200) => num(v[i], lo, hi);
+  if (what === 'cine') { startCine(v[0] === 'fall' ? 'fall' : 'arrive'); return null; }
+  if (what === 'step') { footfall(n(0), n(1)); return null; }
+  if (what === 'beam') { beam = { line: [n(0), n(1), n(2), n(3)], t: 0, dur: 3.2, tick: 0, n: 0 }; playAt('kaijuroar', V(n(0), 0, n(1)), 0.6, 0.01, { pitch: 0.2 }); return null; }
   if (what === 'glob' && Object.hasOwn(GLOBS, v[0]) && globs.length < 90) {
     const g = { type: v[0], ...GLOBS[v[0]], pos: V(n(1), n(2), n(3)), vel: V(n(4), n(5), n(6)), to: slots[v[7]] || null, life: 6, spin: rand(0, 6) };
     globs.push(g);
@@ -4873,6 +4917,8 @@ function showEvent([what, ...v]) {
   const z = horde.find(h => h.id === v[0]);
   if (!z) return null;
   if (what === 'act') { const time = n(2, 0, 5) || 0.1; if (net.role === 'client') z.act = { type: String(v[1]), t: time, dur: time }; if (v[1] === 'sweep') playAt('scythe', z.pos, 0.9, 0.05); }
+  if (what === 'whirl') { z.spin = 1; playAt('scythe', z.pos, 1.2, 0.02, { pitch: 0.4 }); }
+  if (what === 'say' && z.kind === 'kaiju') rumble(z.pos, 7);
   if (what === 'say') playAt(KINDS[z.kind].voice, z.pos, KINDS[z.kind].boss ? 1.1 : 0.5, KINDS[z.kind].boss ? 0.025 : 0.11, { pitch: 0.08 });
   if (what === 'rage') { z.rage = true; playAt(KINDS[z.kind].voice, z.pos, 1.3, 0.02); announce(KINDS[z.kind].name, 'It is furious now'); }
   if (what === 'die' && net.role === 'client') { z.alive = false; showKill(slots[v[1]] || z, z, v[2] === 1); }
@@ -4923,12 +4969,13 @@ class Horror {
     this.body = createSoldier(RED, kind);
     this.mesh = this.body.group;
     this.mesh.scale.setScalar(K.size);
-    this.body.mesh.boundingSphere.radius = 2.1;
+    this.body.mesh.boundingSphere.radius = kind === 'kaiju' ? 4 : 2.1;
+    if (kind === 'kaiju') this.fwd = 5;
     scene.add(this.mesh);
   }
   rise(id, x, z) { // climbs out of the ground
     const K = KINDS[this.kind];
-    Object.assign(this, { id, alive: true, hp: K.hp, full: K.hp, protect: 0, kills: 0, deaths: 0, crouch: K.low || 0, pitch: 0, walk: rand(0, 6), yaw: rand(-3, 3), born: K.boss ? 1.6 : 1, hurry: 0, act: null, cool: 0.5, special: rand(2, 5), swing: 0, spin: 0,
+    Object.assign(this, { id, alive: true, hp: K.hp, full: K.hp, protect: 0, kills: 0, deaths: 0, crouch: K.low || 0, pitch: 0, walk: rand(0, 6), yaw: rand(-3, 3), born: this.kind === 'kaiju' ? 0 : K.boss ? 1.6 : 1, hurry: 0, budget: 0, node: null, tilt: 0, topple: 0, dying: false, help: 0, pace: 0, foot: undefined, act: null, cool: 0.5, special: rand(2, 5), swing: 0, spin: 0,
       moan: rand(1, 7), vary: rand(0.88, 1.15), rage: false, thinkT: 0, goal: null, stuckT: 0, stuckAt: V(x, 0, z), onGround: true, last: '', lastHurt: -99 });
     this.trail.length = 0;
     this.pos.set(x, 0, z);
@@ -4937,6 +4984,7 @@ class Horror {
     this.animate(0, 0);
   }
   onHurt() {
+    if (this.kind === 'kaiju') return kaijuHelp(this);
     if (this.kind === 'red' && !this.rage && this.hp < this.full * 0.45 && this.hp > 0) emit('rage', this.id);
   }
   start(type, dur) { this.act = { type, dur, t: dur, n: 0 }; this.last = type; emit('act', this.id, type, round(dur)); }
@@ -5023,6 +5071,7 @@ class Horror {
   }
 
   update(dt) {
+    if (this.kind === 'kaiju') return this.stalk(dt);
     if (net.role === 'client') { this.tickAct(dt); this.born -= dt; return Bot.prototype.follow.call(this, dt); }
     const K = KINDS[this.kind];
     if (this.born > 0) { this.born -= dt; return this.animate(dt, 0); }
@@ -5094,16 +5143,26 @@ class Horror {
     const K = KINDS[this.kind], { act } = this, far = dist2D(this.pos, camera.position);
     this.walk += dt * speed * 2.3 / this.size;
     this.swing = Math.max(0, this.swing - dt);
-    this.spin = Math.max(0, this.spin - dt * 2.6);
+    this.spin = Math.max(0, this.spin - dt * (this.kind === 'kaiju' ? 1.1 : 2.6));
     this.mesh.position.set(this.pos.x, this.pos.y - Math.max(0, this.born) * 1.7 * this.size + (this.kind === 'death' ? 0.28 + Math.sin(time * 2 + this.id) * 0.1 : 0), this.pos.z);
     if (K.low) { this.mesh.position.y -= .76; this.mesh.position.x += Math.sin(this.yaw) * .5; this.mesh.position.z += Math.cos(this.yaw) * .5; } // flat on the ground
-    this.mesh.rotation.set(0, this.yaw + this.spin * 6.283, 0);
+    this.mesh.rotation.set(-this.topple, this.yaw + this.spin * 6.283, 0, 'YXZ');
+    if (this.kind === 'kaiju') return this.tower(speed);
     if (dt && far > 35 && (frame + this.id) % 3) return; // far away, a few poses a second are enough
     const p = act ? 1 - act.t / act.dur : 0, lift = act ? (act.type === 'rush' ? 0.9 : act.type === 'flying' ? 1.3 : K.lift * Math.min(1, p * 1.5)) : this.swing > 0 ? K.lift * this.swing / 0.25 - 0.3 : Math.sin(this.walk * 0.5) * 0.08;
     placeBones(this.body.bones, poseJoints(this.joints, this.kind === 'death' ? 0 : this.walk, this.kind === 'death' ? 0 : Math.min(speed, 7), 0, 0, this.kind, lift), true);
     if (this.kind === 'walker') this.body.bones[HEAD].rotation.z += 0.22 * Math.sin(this.id); // each neck is broken differently
   }
-  aura() { // what hangs around the special ones
+  tower(speed) { // the kaiju's own pose: slow breathing, a swinging tail and a head that moves by itself
+    const { act } = this, p = act ? Math.min(1, (1 - act.t / act.dur) * 1.5) : 0, raise = act ? { roar: -0.7, hurl: 1.9, stomp: 0.7, tail: 0.3 }[act.type] || 0 : 0;
+    poseJoints(this.joints, this.walk, Math.min(speed, 3), 0, 0, 'kaiju', raise * p + Math.sin(time * 0.9) * 0.06);
+    this.joints[15].set(0, 0.95, 0.15);
+    this.joints[16].set(Math.sin(time * 0.8) * 0.28 + this.spin * 0.4, 0.5 + Math.sin(time * 1.1) * 0.05, 0.85);
+    placeBones(this.body.bones, this.joints, true);
+    this.body.bones[HEAD].rotateX(this.tilt + 0.25 + Math.sin(time * 0.7) * 0.05);
+  }
+  aura() {
+    if (this.kind === 'kaiju') { const m = mouthOf(this); puff(m, { map: TEX.glow, color: 0x8dff3a, size: rand(1, this.act?.type === 'charging' ? 7 : 2.5), life: 0.5, opacity: 0.6, vel: V(0, 1, 0), additive: true }); particle(m, this.acidDrop ||= new THREE.Color(0x8dff3a), 0.15, 0.4, V(rand(-1, 1), 0, rand(-1, 1)), 1.6, 14); return; } // what hangs around the special ones
     const { x, z } = this.pos, s = this.size, at = V(x + rand(-0.5, 0.5) * s, this.pos.y + rand(0.3, 1.7) * s, z + rand(-0.5, 0.5) * s);
     if (this.kind === 'red') { puff(at, { map: TEX.glow, color: 0xff6a20, size: rand(0.4, this.rage ? 1.3 : 0.8), life: 0.45, opacity: 0.7, vel: V(0, 2, 0), additive: true }); if (Math.random() < 0.4) particle(at, SPARK, 0.02, 0.06, V(rand(-1, 1), rand(1, 4), rand(-1, 1)), 0.6, -1); }
     if (this.kind === 'green') puff(at, { color: 0x6fae2a, size: rand(0.8, 1.6), grow: 1.4, life: rand(0.8, 1.4), opacity: 0.32, vel: V(rand(-0.8, 0.8), 0.5, rand(-0.8, 0.8)) });
@@ -5124,6 +5183,7 @@ const hordeLimit = () => (touchMode ? 15 : 24);
 const people = () => slots.filter(a => (a === player || a.remote)).length;
 function waveList(w) {
   const list = [], more = 0.8 + 0.2 * people(), add = (kind, n) => { for (let i = 0; i < Math.round(n); i++) list.push(kind); };
+  if (w === DRIP_WAVES) return Array.from({ length: 10 }, () => pick(['walker', 'walker', 'runner', 'crawler'])); // plus the kaiju
   const s = Math.min(w, 10) + Math.max(0, w - 10) * 0.3; // grows quickly at first, then slowly
   add('walker', (7 + s * 1.5) * more);
   if (w > 1) add('runner', s * 0.9 * more);
@@ -5133,7 +5193,7 @@ function waveList(w) {
   if (w > 6) add('screamer', s * 0.15);
   if (w > 7) add('abomination', s * 0.25);
   list.sort(() => Math.random() - 0.5);
-  const big = { 5: ['red'], 7: ['green'], 10: ['green', 'green'], 13: ['green'], 15: ['red', 'green'], 18: ['green', 'green'], 20: ['death'], 23: ['red'], 25: ['red', 'green', 'green'], 28: ['red', 'green'], 30: ['red', 'red', 'green'], 33: ['green', 'green', 'green'], 35: ['death', 'red', 'green'] }[w] || [];
+  const big = { 5: ['red'], 7: ['green'], 10: ['green', 'green'], 13: ['green'], 15: ['red', 'green'], 18: ['green', 'green'], 20: ['death'], 23: ['red'], 25: ['red', 'green', 'green'], 28: ['red', 'green'], 30: ['red', 'red', 'green'], 33: ['green', 'green', 'green'], 35: [] }[w] || [];
   big.forEach((kind, i) => list.splice(i * 9, 0, kind)); // one after another, not all at once
   return list;
 }
@@ -5155,17 +5215,18 @@ function wake(kind, spot = graveSpot()) {
   z.rise(++drip.id, spot.x, spot.z);
   z.hp = z.full = Math.round(KINDS[kind].hp * (KINDS[kind].boss ? 0.7 + 0.3 * people() : 1));
   horde.push(z);
-  if (KINDS[kind].boss) meet(kind);
+  if (KINDS[kind].boss && kind !== 'kaiju') meet(kind);
   return z;
 }
 function meet(kind) { announce(KINDS[kind].name, KINDS[kind].boss); play(KINDS[kind].voice, 0.8, { echo: 0.5 }); }
 function announceWave(w) { announce(`Wave ${w} of ${DRIP_WAVES}`, w % 5 === 0 ? 'Something big is coming' : pick(['They are coming', 'Stay together', 'Watch your back', 'Aim for the head'])); play('toll', 0.6, { echo: 0.5, pitch: 0 }); }
-function startWave(w) { drip.wave = w; drip.queue = waveList(w); drip.spawnT = 0; announceWave(w); }
+function startWave(w) { drip.wave = w; drip.queue = waveList(w); drip.spawnT = 0; announceWave(w); if (w === DRIP_WAVES) summonKaiju(); }
 function retire(z) { z.alive = false; z.mesh.visible = false; (resting[z.kind] ||= []).push(z); }
 function clearDrip() {
   for (const z of horde) retire(z);
   horde.length = globs.length = zones.length = globMesh.count = zoneMesh.count = 0;
   drip = newDrip();
+  endCine(); beam = null; beamMesh.visible = false;
   for (const b of bodies) if (b.bench) { b.bench = false; setAway(b, false); }
   $('drip').textContent = rules === 'drip' ? 'Team Deathmatch' : 'TeamDat - DRIP';
   document.body.classList.toggle('dripping', rules === 'drip');
@@ -5202,6 +5263,7 @@ function dripGoal(bot) { // bots stay with the people and look for trouble aroun
 function fallen(target) { // what a death means here
   if (!target.kind) return squadUp().length ? -1 : RED;
   drip.kills++;
+  if (target.kind === 'kaiju') { drip.queue = []; drip.pending = 0; for (const z of horde) if (z !== target) z.alive = false; return -1; }
   if (target.kind === 'bloater') { const { x, z } = target.pos; emit('slam', round(x), round(z), 4.5, 1); zone(target, 'acid', x, z, 3, 5); blast(x, z, 4.5, KINDS.bloater.dmg, target); return -1; }
   if (target.kind === 'green') { zone(target, 'gas', target.pos.x, target.pos.z, 5, 7); emit('slam', round(target.pos.x), round(target.pos.z), 4, 0); }
   return -1;
@@ -5217,7 +5279,8 @@ function tickWaves(dt) {
     drip.rest = 7;
     announce(`Wave ${drip.wave} cleared`, `Your squad hits harder: +${Math.round(drip.wave * 4)}% damage`);
     for (const a of slots) { if (a.away) continue; if (a.alive) a.hp = maxHp(a); else a.respawn = Math.min(a.respawn, 0.5); }
-  } else if (drip.queue.length && horde.length < hordeLimit() && (drip.spawnT -= dt) <= 0) { drip.spawnT = Math.max(0.25, 0.9 - drip.wave * 0.06); wake(drip.queue.shift()); }
+  } else if (drip.queue.length && horde.length < (kaijuUp() ? 11 : hordeLimit()) && (drip.spawnT -= dt) <= 0) { drip.spawnT = kaijuUp() ? 2.5 : Math.max(0.25, 0.9 - drip.wave * 0.06); wake(drip.queue.shift()); }
+  if (kaijuUp() && drip.queue.length < 3) drip.queue.push(pick(['walker', 'walker', 'runner', 'crawler', 'mutant', 'bloater'])); // they keep coming until it falls
   drip.pending = drip.queue.length;
   drip.left = drip.queue.length + horde.length;
   score[BLUE] = drip.wave; score[RED] = drip.kills;
@@ -5225,9 +5288,10 @@ function tickWaves(dt) {
 function crowdOut() { // nobody stands inside anybody else
   for (let i = 0; i < horde.length; i++) {
     const a = horde[i], ra = 0.38 * a.size * a.girth;
+    if (a.kind === 'kaiju') continue; // it does not make room for anybody
     for (let k = i + 1; k < horde.length + actors.length; k++) {
       const b = horde[k] || actors[k - horde.length], mate = k < horde.length;
-      if (!b.alive || b.away || Math.abs(a.pos.y - b.pos.y) > 1.5) continue;
+      if (!b.alive || b.away || b.kind === 'kaiju' || Math.abs(a.pos.y - b.pos.y) > 1.5) continue;
       const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 0.01, gap = ra + (mate ? 0.38 * b.size * b.girth : 0.3) - d;
       if (gap <= 0) continue;
       const push = (thing, by) => { const { x, z } = thing.pos; thing.pos.x += dx / d * by; thing.pos.z += dz / d * by; if (boxes.some(box => overlaps(thing.pos, 0.37, 1.8, box))) { thing.pos.x = x; thing.pos.z = z; } }, share = mate ? b.size / (a.size + b.size) : 1;
@@ -5239,8 +5303,11 @@ function tickDrip(dt) {
   const host = net.role !== 'client';
   if (host) tickWaves(dt); else drip.rest = Math.max(0, drip.rest - dt);
   for (const z of [...horde]) { if (over) return; if (z.alive) z.update(dt); }
+  if (cine) return; // it just went down
+  tickBeam(dt);
+  if (over) return;
   if (host) crowdOut();
-  for (let i = horde.length - 1; i >= 0; i--) if (!horde[i].alive) retire(horde.splice(i, 1)[0]);
+  for (let i = horde.length - 1; i >= 0; i--) if (!horde[i].alive && !horde[i].dying) retire(horde.splice(i, 1)[0]);
 
   globMesh.count = zoneMesh.count = 0;
   for (let i = globs.length - 1; i >= 0; i--) {
@@ -5255,7 +5322,7 @@ function tickDrip(dt) {
     const wall = p.y <= 0.05 || (g.type !== 'fire' && boxes.some(b => p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY && p.z > b.minZ && p.z < b.maxZ));
     if ((g.life -= dt) <= 0 || victim || wall) { globs.splice(i, 1); splash(g, victim, host); if (over) return; continue; }
     if (globMesh.count < 90) { aimer.rotation.set(g.spin + g.life * 5, g.spin, 0); globMesh.setMatrixAt(globMesh.count, pose.compose(p, aimer.quaternion, poseScale.setScalar(g.r))); globMesh.setColorAt(globMesh.count++, g.tint); }
-    if (Math.random() < dt * 40) puff(p, g.type === 'rock' ? { color: 0x8f8574, size: 0.4, grow: 1, life: 0.4, opacity: 0.4 } : { map: TEX.glow, color: g.color, size: g.r * 4, life: 0.3, opacity: 0.6, additive: true });
+    if (Math.random() < dt * 40) puff(p, g.type === 'rock' || g.type === 'boulder' ? { color: 0x8f8574, size: 0.4, grow: 1, life: 0.4, opacity: 0.4 } : { map: TEX.glow, color: g.color, size: g.r * 4, life: 0.3, opacity: 0.6, additive: true });
   }
   for (let i = zones.length - 1; i >= 0; i--) {
     const z = zones[i], [color, hurt, tint] = ZONES[z.type];
@@ -5285,7 +5352,7 @@ function tickDrip(dt) {
 }
 const shade = new THREE.Color();
 function splash(g, victim, host) {
-  for (let i = 0; i < 5; i++) puff(g.pos, { color: g.color, size: rand(0.3, 0.7), grow: 1.4, life: rand(0.25, 0.5), opacity: 0.7, vel: V(rand(-2, 2), rand(0, 2), rand(-2, 2)), additive: g.type !== 'rock' });
+  for (let i = 0; i < 5; i++) puff(g.pos, { color: g.color, size: rand(0.3, 0.7), grow: 1.4, life: rand(0.25, 0.5), opacity: 0.7, vel: V(rand(-2, 2), rand(0, 2), rand(-2, 2)), additive: g.type !== 'rock' && g.type !== 'boulder' });
   if (g.type === 'acid' || g.type === 'bile') playAt('sizzle', g.pos, 0.35, 0.14);
   if (!host) return;
   const by = g.by || horde[0] || player, { x, z } = g.pos;
@@ -5293,6 +5360,7 @@ function splash(g, victim, host) {
   if (over) return;
   if (g.type === 'acid') zone(by, 'acid', x, z, 1.7, 4.5);
   if (g.type === 'bile' && Math.random() < 0.5) zone(by, 'gas', x, z, 1.3, 3);
+  if (g.type === 'boulder') { emit('slam', round(x), round(z), 4, 0); blast(x, z, 4.5, victim ? 15 : 38, by); }
   if (g.type === 'rock') { emit('slam', round(x), round(z), 2, 0); if (!victim) blast(x, z, 2.2, 20, by); }
   if (g.type === 'fire') { emit('slam', round(x), round(z), 2.4, 1); blast(x, z, 2.6, g.dmg, by); if (!over) zone(by, 'fire', x, z, 1.8, 3.5); }
 }
@@ -5309,18 +5377,19 @@ function dripSnapshot(m, link) {
     const [id, k, x, y, z, yaw, hp] = row, kind = KIND_IDS[k];
     let it = horde.find(h => h.id === id);
     const at = [num(x, -map.hx, map.hx), num(y, -5, 20), num(z, -map.hz, map.hz)];
+    if (cine && it?.kind === 'kaiju') { seen.add(id); continue; }
     if (!it) {
       it = resting[kind]?.pop() || new Horror(kind);
       it.rise(id, at[0], at[2]);
       horde.push(it);
       drip.id = Math.max(drip.id, id);
-      if (KINDS[kind].boss) meet(kind);
+      if (KINDS[kind].boss && kind !== 'kaiju') meet(kind);
     }
     seen.add(id);
     it.hp = num(hp, 0, 100) / 100 * it.full;
     addTrail(it, link, num(m.n, 0, 1e12), ...at, num(yaw, -1e5, 1e5), KINDS[kind].low || 0, 0);
   }
-  for (let i = horde.length - 1; i >= 0; i--) if (!seen.has(horde[i].id)) retire(horde.splice(i, 1)[0]);
+  for (let i = horde.length - 1; i >= 0; i--) if (!seen.has(horde[i].id) && !horde[i].dying) retire(horde.splice(i, 1)[0]);
 }
 function dripXp(target, head) { // many small rewards instead of a few big ones
   const xp = KINDS[target.kind].xp + (head ? 10 : 0), notes = [];
@@ -5346,17 +5415,201 @@ function bossHud() {
   if (!boss) return;
   put('bossname', 'text', KINDS[boss.kind].name);
   put('bossfill', 'width', Math.max(0, boss.hp / boss.full * 100).toFixed(1) + '%');
-  put('bossfill', 'background', { red: '#ff3a20', green: '#7bdc2c', death: '#3fe0c0' }[boss.kind]);
+  put('bossfill', 'background', { red: '#ff3a20', green: '#7bdc2c', death: '#3fe0c0', kaiju: '#8dff3a' }[boss.kind]);
 }
 $('drip').addEventListener('click', () => { // straight into DRIP, or back to the team matches
   const to = rules === 'drip' ? 'tdm' : 'drip';
   if (net.role !== 'solo') net.leave(); else net.cancel();
+  if (START && to === 'drip') net.mode = 'bots';
   net.fresh(to);
   resetMatch();
   net.status();
   lockMouse();
   if (net.mode === 'public') net.findMatch();
 });
+
+// ---------- wave 35: the kaiju ----------
+// As tall as the towers. It walks the streets from crossing to crossing, and nothing stops it.
+const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x9dff4a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+beamMesh.visible = beamMesh.frustumCulled = false;
+scene.add(beamMesh);
+const KAIJU_TIME = 330; // seconds it needs at the very least, however many people shoot at it
+let beam = null, cine = null;
+const kaijuUp = () => horde.find(z => z.kind === 'kaiju' && z.alive);
+const mouthOf = z => V(z.pos.x - Math.sin(z.yaw) * 7.5, 20.5, z.pos.z - Math.cos(z.yaw) * 7.5);
+function soak(target, amount) { // its hide only gives way so fast
+  if (target.kind !== 'kaiju') return amount;
+  const n = Math.min(amount, target.budget);
+  target.budget -= n;
+  return n;
+}
+const rumble = (at, power) => { if (player.alive || cine) weapon.shake = Math.min(7, weapon.shake + power / (1 + dist2D(at, player.pos) * 0.04)); };
+function footfall(x, z) {
+  const at = V(x, 0.3, z);
+  playAt('slam', at, 1.2, 0.012); rumble(at, 4);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; puff(at, { color: 0x8a7866, size: rand(1.5, 3), grow: 1.5, life: rand(0.8, 1.6), opacity: 0.6, vel: V(Math.cos(a) * rand(4, 8), rand(0.5, 2.5), Math.sin(a) * rand(4, 8)) }); }
+}
+Object.assign(Horror.prototype, {
+  stalk(dt) {
+    const K = KINDS.kaiju, step = Math.floor(this.walk / Math.PI);
+    if (this.foot !== step) { if (this.foot !== undefined && this.pace > 1) footfall(this.pos.x, this.pos.z); this.foot = step; }
+    this.tilt = damp(this.tilt, this.act?.type === 'roar' ? 0.55 : this.act?.type === 'charging' || beam ? -0.3 : 0, 4, dt);
+    if (net.role === 'client') { this.tickAct(dt); Bot.prototype.follow.call(this, dt); this.pace = Math.hypot(this.vel.x, this.vel.z); return; }
+    const rate = this.full / KAIJU_TIME;
+    this.budget = Math.min(rate * 6, this.budget + rate * dt);
+    this.special -= dt;
+    let prey = null, d = Infinity;
+    for (const a of squadUp()) { const far = dist2D(a.pos, this.pos); if (far < d) { d = far; prey = a; } }
+    let speed = 0;
+    const { act } = this;
+    if (act) {
+      if (prey && act.type !== 'breath') this.turn(prey.pos, dt, 0.7);
+      if ((act.t -= dt) <= 0) { this.act = null; this.unleash(act, prey); }
+    } else if (prey) {
+      this.node ||= { x: 0, z: 30 };
+      const left = dist2D(this.node, this.pos);
+      if (left > 0.5) { // on the way to the next crossing
+        speed = (this.rage ? 6.5 : 5) * Math.min(1, left / 3 + 0.2);
+        const k = Math.min(1, speed * dt / left);
+        this.pos.x = lerp(this.pos.x, this.node.x, k); this.pos.z = lerp(this.pos.z, this.node.z, k);
+        this.turn(this.node, dt, 1);
+        if (d < 5.5 && (this.crush = (this.crush || 0) - dt) <= 0) { this.crush = 1; maul(prey, 30, this); }
+      } else {
+        this.turn(prey.pos, dt, 0.8);
+        if (d > 27) this.node = [[30, 0], [-30, 0], [0, 30], [0, -30]].map(([x, z]) => ({ x: this.node.x + x, z: this.node.z + z })).filter(n => Math.abs(n.x) < 31 && Math.abs(n.z) < 31).sort((a, b) => dist2D(a, prey.pos) - dist2D(b, prey.pos))[0];
+      }
+      if (this.special <= 0) this.menace(prey, d);
+    }
+    this.pace = speed;
+    this.animate(dt, speed);
+  },
+  menace(prey, d) { // every attack is announced on the ground first
+    const list = d < 15 ? ['stomp', 'tail', 'stomp', 'charging', 'roar'] : ['charging', 'hurl', 'charging', 'hurl', 'roar'], move = pick(list.filter(m => m !== this.last)), { x, z } = this.pos;
+    const dur = { stomp: 1.7, tail: 2, charging: 2.4, hurl: 1.6, roar: 1.4 }[move];
+    this.start(move, dur);
+    this.special = rand(4, 6) * (this.rage ? 0.65 : 1) + dur;
+    if (move === 'stomp') zone(this, 'warn', x, z, 11, dur);
+    if (move === 'tail') zone(this, 'warn', x, z, 16, dur);
+    if (move === 'roar') emit('say', this.id);
+    if (move === 'charging') { // the breath will be dragged right through where you stand now
+      const ax = (prey.pos.z - z) / (d || 1), az = -(prey.pos.x - x) / (d || 1), side = Math.random() < 0.5 ? 1 : -1;
+      this.act.line = [-13, 13].flatMap(k => [prey.pos.x + ax * k * side, prey.pos.z + az * k * side]);
+      const [x0, z0, x1, z1] = this.act.line;
+      for (let i = 0; i < 6; i++) zone(this, 'warn', lerp(x0, x1, i / 5), lerp(z0, z1, i / 5), 3, dur + i * 0.5);
+    }
+  },
+  unleash(act, prey) {
+    const { x, z } = this.pos;
+    this.swing = 0.25;
+    if (act.type === 'stomp') { emit('slam', round(x), round(z), 11, 0); emit('step', round(x), round(z)); blast(x, z, 11, 52, this); }
+    if (act.type === 'tail') { emit('whirl', this.id); emit('slam', round(x), round(z), 16, 0); blast(x, z, 16, 40, this); }
+    if (act.type === 'charging') { emit('beam', ...act.line.map(round)); this.start('breath', 3.2); }
+    if (act.type === 'hurl') for (let i = 0; i < (this.rage ? 9 : 6); i++) { const to = pick(squadUp()); if (to) lob(this, 'boulder', to.pos, mouthOf(this).add(V(rand(-3, 3), rand(-3, 3), rand(-3, 3))), i ? 7 : 1, rand(1.3, 2.3)); }
+    if (act.type === 'roar') { blast(x, z, 20, 12, this); for (let i = 0; i < 4 && horde.length < 16; i++) wake(pick(['runner', 'crawler', 'walker'])); }
+  },
+});
+function tickBeam(dt) {
+  const z = kaijuUp();
+  beamMesh.visible = false;
+  if (!beam) return;
+  if (!z || (beam.t += dt) > beam.dur) { beam = null; return; }
+  const k = beam.t / beam.dur, [x0, z0, x1, z1] = beam.line, from = mouthOf(z), dir = V(lerp(x0, x1, k), 0.2, lerp(z0, z1, k)).sub(from).normalize();
+  z.yaw += clamp(angleDiff(yawTo(dir.x, dir.z), z.yaw), -2 * dt, 2 * dt);
+  const len = rayWorld(from, dir, 150), end = from.clone().addScaledVector(dir, len); // buildings protect you
+  beamMesh.visible = true;
+  beamMesh.position.copy(from).add(end).multiplyScalar(0.5);
+  beamMesh.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+  const thick = 0.9 + Math.sin(time * 60) * 0.2;
+  beamMesh.scale.set(thick, len, thick);
+  puff(end, { map: TEX.glow, color: 0x9dff4a, size: rand(5, 8), life: 0.25, additive: true }); puff(from, { map: TEX.glow, color: 0x9dff4a, size: 6, life: 0.1, additive: true });
+  if (Math.random() < 0.5) puff(end, { color: 0x3a3630, size: 2.5, grow: 2, life: 1.6, opacity: 0.6, vel: V(rand(-2, 2), 4, rand(-2, 2)) });
+  particle(end, SPARK, 0.07, 0.4, V(rand(-8, 8), rand(4, 12), rand(-8, 8)), 0.6, 14);
+  weapon.shake = Math.max(weapon.shake, 2.2 / (1 + dist2D(end, player.pos) * 0.05));
+  if ((beam.tick += dt) < 0.15) return;
+  beam.tick = 0;
+  if (++beam.n % 3 === 0) playAt('boom', end, 0.8, 0.03);
+  if (net.role === 'client' || end.y > 3) return;
+  blast(end.x, end.z, 3.6, 13, z);
+  if (!over && beam?.n % 3 === 0) zone(z, 'fire', end.x, end.z, 2, 3);
+}
+
+// ----- its two scenes: how it arrives and how it falls -----
+function startCine(type) {
+  if (cine) endCine();
+  cine = { type, t: 0, dur: type === 'arrive' ? 17 : 9, foot: -1, done: {}, shake: 0 };
+  globs.length = zones.length = globMesh.count = zoneMesh.count = 0;
+  beam = null; beamMesh.visible = false;
+  document.body.classList.add('cinema');
+  $('cine-title').textContent = $('cine-text').textContent = '';
+  for (const z of horde) if (z.kind !== 'kaiju') z.mesh.visible = false;
+  camera.fov = 58; camera.updateProjectionMatrix();
+}
+function endCine() {
+  if (!cine) return;
+  const { type } = cine;
+  cine = null;
+  document.body.classList.remove('cinema');
+  camera.fov = save.settings.fov; camera.updateProjectionMatrix();
+  weapon.shake = 0;
+  mouse.fire = false;
+  for (const z of horde) if (z.alive) z.mesh.visible = true; else if (z.kind === 'kaiju') z.dying = false;
+  if (net.role !== 'client') for (const a of slots) { a.protect = Math.max(a.protect || 0, 3); if (!a.alive) a.respawn = Math.min(a.respawn, 0.5); }
+  if (type === 'arrive') announce('The Kaiju', 'Hide from its breath behind buildings');
+}
+function tickCine(dt) {
+  const c = cine, z = horde.find(h => h.kind === 'kaiju'), was = c.t, t = c.t += dt, at = when => was < when && t >= when;
+  time += dt; // keeps things swaying; nothing else moves
+  c.shake = damp(c.shake, 0, 3, dt);
+  updateEffects(dt); updateCorpses(dt);
+  if (t >= c.dur) return endCine();
+  if (!z) return;
+  z.born = 0; z.mesh.visible = true;
+  const look = (x, y, zz, tx, ty, tz) => { camera.position.set(x + rand(-1, 1) * c.shake, y + rand(-1, 1) * c.shake, zz + rand(-1, 1) * c.shake); camera.lookAt(tx, ty, tz); };
+  const title = (a, b) => { $('cine-title').textContent = a; $('cine-text').textContent = b; };
+  if (c.type === 'arrive') {
+    const walking = t < 10;
+    z.pos.set(0, 0, Math.max(30, 112 - t * 8.2)); z.yaw = 0; z.act = null;
+    z.tilt = t > 11 && t < 15.3 ? damp(z.tilt, 0.6, 5, dt) : damp(z.tilt, 0, 3, dt);
+    z.animate(dt, walking ? 8.2 : 0);
+    const step = Math.floor(z.walk / Math.PI);
+    if (walking && step !== c.foot) { if (c.foot >= 0) { footfall(z.pos.x, z.pos.z); play('slam', 0.7, { echo: 0.5 }); c.shake = 0.12 + t * 0.03; } c.foot = step; }
+    const k = z.pos.z;
+    if (at(0.05)) { play('toll', 0.7, { echo: 0.6, pitch: 0 }); title('', 'Wave 35. The ground is shaking...'); }
+    if (at(3.6)) title('', '');
+    if (t < 3.6) look(2.5 - t * 0.3, 1.1, 8 + t * 0.8, 0, 5 + t * 2, 90); // a shape in the smoke
+    else if (t < 7) look(5.2, 1.2, 38, 0, 6 + (t - 3.6) * 3.5, k); // looking up as it comes
+    else if (t < 10.4) { const a = (t - 7) * 0.22; look(-13 + a * 14, 33 - a * 6, k - 30, 0, 13, k); } // above the roofs
+    else { const near = Math.min(1, (t - 10.4) / 5); look(5 - near * 3, 15 + near * 2, k - 29 + near * 7, 0, 19.5, k - 4); } // face to face
+    if (at(11)) { play('kaijuroar', 1.25, { echo: 0.7, pitch: 0 }); play('siren', 0.25, { echo: 0.6 }); title('The Kaiju', 'The city was only its nest'); }
+    if (t > 11 && t < 14.8) { // the roar itself
+      c.shake = 0.3;
+      const m = mouthOf(z);
+      if (Math.random() < 0.7) puff(m, { map: TEX.glow, color: 0x9dff4a, size: rand(2, 5), grow: 2, life: 0.4, opacity: 0.5, vel: V(rand(-3, 3), rand(-1, 3), -14), additive: true });
+      if (Math.random() < 0.5) puff(m, { color: 0xb8c8a0, size: 2, grow: 3, life: 0.7, opacity: 0.3, vel: V(rand(-4, 4), rand(-3, 3), -22) });
+    }
+  } else {
+    const p = clamp((t - 2.6) / 2.6, 0, 1), a = 0.7 + t * 0.12, sin = Math.sin(z.yaw), cos = Math.cos(z.yaw), out = 34;
+    z.act = null; z.topple = p * p * 1.45; z.tilt = damp(z.tilt, t < 2.6 ? 0.7 : -0.4, 3, dt);
+    z.animate(dt, 0);
+    look(z.pos.x - (sin * Math.cos(a) + cos * Math.sin(a)) * out * 0.6, 24 - t * 0.6, z.pos.z - (cos * Math.cos(a) - sin * Math.sin(a)) * out, z.pos.x - sin * p * 9, 13 - p * 9, z.pos.z - cos * p * 9);
+    if (at(0.05)) { play('kaijuroar', 1.1, { echo: 0.8, pitch: 0 }); c.shake = 0.5; }
+    if (t < 5.2 && Math.random() < dt * 14) { const m = V(z.pos.x + rand(-5, 5), rand(4, 21) * (1 - p * 0.7), z.pos.z + rand(-5, 5)); puff(m, { map: TEX.glow, color: 0x9dff4a, size: rand(3, 7), life: 0.35, additive: true }); puff(m, { color: 0x2c2a26, size: 2, grow: 2, life: 1.2, opacity: 0.6, vel: V(0, 2, 0) }); if (Math.random() < 0.4) playAt('boom', m, 0.7, 0.01); }
+    if (at(5.2)) { c.shake = 1.4; play('boom', 1.2, { echo: 0.7 }); for (let i = 0; i < 4; i++) footfall(z.pos.x - sin * i * 6, z.pos.z - cos * i * 6); title('The Kaiju is dead', 'The city is yours again'); play('win', 0.5, { pitch: 0 }); }
+  }
+}
+function summonKaiju() { // clears the street for its entrance
+  for (const z of horde) retire(z);
+  horde.length = 0;
+  const z = wake('kaiju', { x: 0, z: 30 });
+  Object.assign(z, { yaw: 0, born: 0, special: 3 });
+  emit('cine', 'arrive');
+}
+function kaijuHelp(z) { // it does not fight alone for long
+  const left = z.hp / z.full;
+  if (left < 0.5 && !z.rage) emit('rage', z.id);
+  if (left < 0.6 && !z.help) { z.help = 1; wake('red'); }
+  if (left < 0.3 && z.help === 1) { z.help = 2; wake('death'); }
+}
 
 // ----- the wheel -----
 function spinWheel() {
@@ -5491,7 +5744,7 @@ function update(dt) {
 function render() {
   renderer.clear();
   renderer.render(scene, camera);
-  if (started && player.alive) {
+  if (started && player.alive && !cine) {
     poseWeapon();
     renderer.clearDepth();
     renderer.render(viewScene, viewCam);
@@ -5503,8 +5756,9 @@ function advance(now) {
   last = Math.max(last, now);
   const live = net.role === 'solo' ? locked : net.role === 'host' ? started : net.ready;
   if (live && !over && intro > 0) tickWheel(dt); // everybody watches the wheel first
+  else if (live && !over && cine) tickCine(dt);
   else if (live && !over) update(dt);
-  else if (over) { updateEffects(dt); updateCorpses(dt); } // let the last moment play out
+  else if (over) { endCine(); updateEffects(dt); updateCorpses(dt); } // let the last moment play out
   else if (!started && net.role !== 'client') { // slow fly-around behind the menu
     camera.position.set(Math.sin(now * 0.00008) * (map.hx + 4), map.drip ? 34 : 24, Math.cos(now * 0.00008) * (map.hz + 2));
     camera.lookAt(0, 0, 0);
@@ -5563,7 +5817,7 @@ $('sub').textContent = INTRO + (touchMode ? ' Best with your phone sideways.' : 
 
 // Small hook for automated testing: advance the simulation without pointer lock.
 window.__tdm = {
-  horde, globs, zones, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
+  horde, globs, zones, get cine() { return cine; }, tickCine, get beam() { return beam; }, KINDS, KIND_IDS, CITY, wake, waveList, graveSpot, flow, damage, emit, RECIPES, sculpted, get drip() { return drip; }, resetMatch,
   SKINS, LOOKS, RULES, createSoldier, placeBones, poseJoints, STAND, nextSkin, hasSkin, trainSkin, castRoles, spinWheel, strikes, startStrike, requestStrike, quality, ALL_GUNS, effects,
   get rules() { return rules; }, set rules(v) { rules = v; }, get played() { return played; }, set played(v) { played = v; }, get intro() { return intro; }, get slots() { return slots; }, get over() { return over; }, get strikeWait() { return strikeWait; }, set strikeWait(v) { strikeWait = v; },
   net, actors, player, bots, score, weapon, keys, mouse, blocked, cellAt, WEAPONS, trySlide, switchTo, startReload,
